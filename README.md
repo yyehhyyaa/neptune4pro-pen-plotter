@@ -10,7 +10,7 @@ The holder is also [on Printables](https://www.printables.com/model/1977063-nept
 
 *Drawn by a Neptune 4 Pro, then cut along the frame.*
 
-![The pen holder](images/holder.png)
+![The holder on the printer head, with a pen](images/holder-on-head.png)
 
 - The holder uses the **two screws that already hold the front cover** of the head.
 - The pen drops onto the paper **by its own weight**, so any pen sets its own height.
@@ -38,7 +38,13 @@ PLA, 0.2 mm layers, 4 walls, 40% infill, **no supports**. Keep the parts the way
 
 It takes pens about 7 to 14 mm thick. A normal-length pen (about 14 cm) works best.
 
+The two parts are the holder and its **clamp screw**:
+
+<img src="images/holder.png" alt="The pen holder" width="420"> <img src="images/clamp-screw.png" alt="The clamp screw" width="300">
+
 ## 2. Fit the holder
+
+![How the holder, the screws and the pen go together](images/how-it-fits.png)
 
 1. Turn the printer off and let the head cool down.
 2. Remove the two front cover screws, one on each side of the head (2.0 mm hex key). Hold the cover so it doesn't fall.
