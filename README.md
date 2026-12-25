@@ -4,6 +4,8 @@ Turn an Elegoo Neptune 4 Pro into a pen plotter with one 3D print. Nothing to bu
 
 [العربية](README.ar.md)
 
+The holder is also [on Printables](https://www.printables.com/model/1977063-neptune-4-pro-pen-plotter-keeps-3d-printing-no-fir).
+
 ![An eye drawn by the printer](examples/eye-drawn.jpg)
 
 *Drawn by a Neptune 4 Pro, then cut along the frame.*

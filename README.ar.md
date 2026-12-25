@@ -6,6 +6,8 @@
 
 [English](README.md)
 
+الحامل موجود أيضًا [على Printables](https://www.printables.com/model/1977063-neptune-4-pro-pen-plotter-keeps-3d-printing-no-fir).
+
 ![عين رسمتها الطابعة](examples/eye-drawn.jpg)
 
 *رسمتها طابعة Neptune 4 Pro، ثم قُصّت الورقة على الكادر.*
