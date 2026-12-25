@@ -27,6 +27,7 @@ Tested on one Neptune 4 Pro with the stock Elegoo configuration V1.6. Other Nept
 | [`holder/pen-holder.3mf`](holder/pen-holder.3mf) | The same parts, with walls and infill saved for some slicers |
 | [`gcode/pen-test.gcode`](gcode/pen-test.gcode) | First drawing: square, circle and cross |
 | [`gcode/pen-lift-test.gcode`](gcode/pen-lift-test.gcode) | Eight numbered lines, for removing small ticks at line ends |
+| [`gcode/pen-level-test.gcode`](gcode/pen-level-test.gcode) | Lines over a whole A5 sheet, to check that the pen touches evenly |
 | [`pen-plotter.html`](pen-plotter.html) | Picture or SVG to G-code |
 | [`examples/eye.gcode`](examples/eye.gcode) | The eye drawing shown above |
 
@@ -61,7 +62,7 @@ The slot fits screws that are about 59 to 63 mm apart.
 For the very first run, do everything without a pen, to see how the printer moves.
 
 1. **Take the pen out**, clear the bed, and start `pen-test.gcode`.
-2. The printer homes, rises 10 mm, moves above the front left corner of the paper area, beeps and waits there.
+2. The printer homes, rises 10 mm, moves above the front left corner of the paper area, lowers the nozzle to 5 mm, beeps and waits there.
 3. Put a **scrap of paper** under the holder. Put the pen in, let it drop onto the scrap **by its own weight**, and tighten the clamp screw. Don't push the pen down.
 4. **Check the height:** pull the scrap out slowly. If the pen leaves a line on it, the height is right. If not, loosen the screw, let the pen drop again and repeat.
 5. Slide in the **real paper**, of the same thickness as the scrap. Put its front left corner under the pen tip, keep it straight, and fix all four corners with clear tape. The test needs at least 10 × 10 cm.
@@ -73,6 +74,14 @@ For the very first run, do everything without a pen, to see how the printer move
 The printer waits for about an hour. After that **it starts drawing by itself**, so don't leave it waiting with a pen fitted.
 
 ![The test drawing](images/test-drawing.png)
+
+### The pen follows the bed
+
+No bed is perfectly flat. The file loads the **bed map your printer saved when it was levelled** and reads it under the pen tip, not under the nozzle. The head then rises and falls with the bed, so the pen touches lightly everywhere and doesn't need to be pushed down.
+
+- Level the bed from the printer's screen first, and again whenever you change something on the bed.
+- The files use the map named `11`, the one a stock Neptune 4 Pro loaded for normal prints. If the printer says `Unknown profile`, choose `6` or no map under **خريطة الصينية** in the tool.
+- Before a long drawing, run `pen-level-test.gcode` on plain A5 paper turned sideways (about 1 minute). It draws lines over the whole sheet. They should look the same in the corners and in the middle.
 
 ## 4. Draw your own picture
 
@@ -87,7 +96,7 @@ Download `pen-plotter.html` and open it in a browser. Its text is in Arabic, so 
 | ارسم كادر أول شي | Draw a frame first, the size of the picture, to cut the paper along |
 | 2. الورقة | Paper width, height, distance from the left and front of the bed, empty margin |
 | اقلب الورقة بالعرض | Turn the paper sideways |
-| 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, lift height, tick correction at line end and line start, speed |
+| 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, bed map (خريطة الصينية), lift height, tick correction at line end and line start, speed |
 | نزّل ملف G-code | Save the G-code |
 
 ### Cut the paper to the size of the picture
@@ -119,7 +128,9 @@ The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first
 | What you see | What to do |
 |---|---|
 | Small ticks at the ends of lines | Draw `pen-lift-test.gcode`, find the cleanest line, and enter its numbers from the table below |
-| The line fades in some places | Raise the pen pressure (ضغط القلم) from 0.5 to 0.8 |
+| The line fades in some places | Level the bed again from the screen. If it stays, raise the pen pressure (ضغط القلم) from 0.2 to 0.4 |
+| The pen presses hard in some places | Level the bed again, and let the pen drop by its own weight before you tighten it |
+| `Unknown profile` | The printer has no bed map with that name. Level the bed, or choose another map in the tool |
 | Long faint lines between shapes | The pen is slipping down. Tighten the clamp screw |
 | `Must home axis first` | Take the pen out, home from the screen, and start again |
 
@@ -131,7 +142,7 @@ When the pen lifts, the holder springs back a little and the tip slides. The fil
 |---|---|---|---|---|---|---|---|---|
 | End of line (زحطة آخر الخط) | 0 | 0.4 | 0.6 | 0.8 | 1.0 | **1.2** | 1.4 | 0 |
 | Start of line (زحطة أول الخط) | 0 | 0.2 | 0.4 | -0.2 | -0.4 | **0.6** | 0.8 | 0 |
-| Pen pressure (ضغط القلم) | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | **0.5** | 0.5 | 0.2 |
+| Pen pressure (ضغط القلم) | 0.2 | 0.2 | 0.2 | 0.2 | 0.2 | **0.2** | 0.2 | 0.1 |
 
 ## How the waiting works
 

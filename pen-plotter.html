@@ -75,13 +75,15 @@ li{margin-bottom:6px}
 <div class="row">
 <label>القلم يمين الـ nozzle<input type="number" id="dx" value="0"></label>
 <label>القلم قدّام الـ nozzle<input type="number" id="dy" value="50"></label>
-<label>ضغط القلم<input type="number" id="press" value="0.5" min="0" max="1.5" step="0.1"></label>
+<label>ضغط القلم<input type="number" id="press" value="0.2" min="0" max="1.5" step="0.1"></label>
+<label>خريطة الصينية<select id="mesh"><option value="11">11 (العادية)</option><option value="6">6</option><option value="">بلا خريطة</option></select></label>
 <label>رفعة القلم<input type="number" id="lift" value="5" min="1" max="10" step="0.5"></label>
 <label>زحطة آخر الخط<input type="number" id="slip" value="1.2" min="-2" max="2" step="0.1"></label>
 <label>زحطة أول الخط<input type="number" id="slip0" value="0.6" min="-2" max="2" step="0.1"></label>
 <label>سرعة الرسم (mm/s)<input type="number" id="speed" value="30" min="5" max="100"></label>
 </div>
 <p class="hint">أول رقمين قيسهم بالمسطرة بعد ما تركّب الحامل، والتقريب بيكفّي. إذا القلم شمال الـ nozzle أو وراه، حط الرقم بالناقص.</p>
+<p class="hint">خريطة الصينية هي يلي حفظتها الطابعة لمّا عملت تسفير. القلم بيعلى وبينزل معها، فما بدّه كبس. إذا غيّرت شي بالصينية، اعمل تسفير من شاشة الطابعة قبل الرسم.</p>
 </section>
 </div>
 <div>
@@ -94,7 +96,7 @@ li{margin-bottom:6px}
 <h2>شو بيصير لمّا تشغّل الملف</h2>
 <ol>
 <li><b>شيل القلم</b>، وفضّي الصينية، وشغّل الملف.</li>
-<li>الطابعة بتعمل homing على الحساس، بتطلع 10 mm، وبتروح على نفس الارتفاع لفوق زاوية الورقة (شمال قدّام). بتزمّر وبتنطرك هونيك، لحد ساعة.</li>
+<li>الطابعة بتعمل homing على الحساس، بتطلع 10 mm، وبتروح لفوق زاوية الورقة (شمال قدّام)، وبتنزل لـ 5 mm. بتزمّر وبتنطرك هونيك، لحد ساعة.</li>
 <li>حط زاوية الورقة تحت القلم والصقها. فلّت القلم لينزل ويلمس الورقة، وشدّ البرغي.</li>
 <li>شيل إيديك، ومن شاشة الطابعة رجّع <b>سرعة الطباعة لـ 100%</b>. بعد كم ثانية بيرتفع القلم وبيبلّش الرسم. ما تستعمل Pause ولا Resume.</li>
 <li><b>أول مرة جرّب بلا قلم</b>، لتتأكد إن تغيير السرعة من الشاشة بيكمّل الملف.</li>
@@ -106,7 +108,8 @@ li{margin-bottom:6px}
 </main>
 <script>
 /*CORE-START*/
-const BED = 225, MAX = 230, SET_Z = 10;
+// SET_Z: nozzle height while the pen touches the paper. 5, because the stock config fades the bed map out above 5 mm.
+const BED = 225, MAX = 230, SET_Z = 5, SAFE_Z = 10;
 
 function testPattern() {
   const out = [], P = (...a) => out.push(a);
@@ -187,21 +190,26 @@ const TITLE = '; Pen plot for Elegoo Neptune 4 Pro (Klipper). Plain G-code, no c
 const START = ['M104 S0', 'M140 S0', 'M107', 'BED_MESH_CLEAR', 'G21', 'G90'];
 // Normal homing on the sensor, then above the paper corner, at the height where the pen touches the paper.
 // Numbered lines, each with its own start and end correction, to pick the cleanest by eye. Line 8 also presses less.
-const TRIALS = [[0, 0], [0.4, 0.2], [0.6, 0.4], [0.8, -0.2], [1, -0.4], [1.2, 0.6], [1.4, 0.8], [0, 0, 0.2]];
+const TRIALS = [[0, 0], [0.4, 0.2], [0.6, 0.4], [0.8, -0.2], [1, -0.4], [1.2, 0.6], [1.4, 0.8], [0, 0, 0.1]];
 const DIGITS = [[[1,0],[1,4]], [[0,4],[2.5,4],[2.5,2],[0,2],[0,0],[2.5,0]], [[0,4],[2.5,4],[2.5,2],[0.5,2],[2.5,2],[2.5,0],[0,0]], [[0,4],[0,2],[2.5,2],[2.5,4],[2.5,0]],
   [[2.5,4],[0,4],[0,2],[2.5,2],[2.5,0],[0,0]], [[2.5,4],[0,4],[0,0],[2.5,0],[2.5,2],[0,2]], [[0,4],[2.5,4],[1,0]], [[0,2],[0,4],[2.5,4],[2.5,0],[0,0],[0,2],[2.5,2]]];
 function slipTest(o) {
   const x = o.pw / 2 - 28, top = o.ph / 2 + 24.5, out = [];
-  TRIALS.forEach(([slip, slip0, press = 0.5], i) => {
+  TRIALS.forEach(([slip, slip0, press = o.press], i) => {
     const y = top - i * 7, d = DIGITS[i].map(([u, v]) => [x + u, y - 2 + v]), l = [[x + 16, y], [x + 56, y]];
-    d.set = { slip: 0, slip0: 0, press: 0.5 }; l.set = { slip, slip0, press }; out.push(d, l);
+    d.set = { slip: 0, slip0: 0, press: o.press }; l.set = { slip, slip0, press }; out.push(d, l);
   });
   return out;
 }
+// The bed is not flat. Load the map the printer saved when it was levelled, so the height follows the bed.
+// The map is looked up under the nozzle, but the pen is `dy` in front of it, so shift the lookup to the pen tip.
+function meshLines(o) {
+  return o.mesh ? [`BED_MESH_PROFILE LOAD=${o.mesh} ; the bed map saved in the printer`, `BED_MESH_OFFSET X=${num(o.dx)} Y=${num(-o.dy)} ; read it under the pen, not under the nozzle`] : [];
+}
 function prepLines(o) {
   const [nx, ny] = nozzleOrigin(o);
-  return ['; TAKE THE PEN OUT BEFORE STARTING: this homes on the bed sensor.', ...START, 'G28', 'G90', 'BED_MESH_CLEAR',
-    `G1 Z${SET_Z} F600 ; up to ${SET_Z} mm above the bed and stay there: this height = pen touching paper`, `G1 X${num(nx)} Y${num(ny)} F4800`, 'M400',
+  return ['; TAKE THE PEN OUT BEFORE STARTING: this homes on the bed sensor.', ...START, 'G28', 'G90', 'BED_MESH_CLEAR', ...meshLines(o),
+    `G1 Z${SAFE_Z} F600`, `G1 X${num(nx)} Y${num(ny)} F4800`, `G1 Z${SET_Z} F600 ; this height = pen touching paper`, 'M400',
     '; Drop the pen onto the paper corner and tighten it now.', 'M117 Drop pen on paper, tighten'];
 }
 // The point on a stroke a little before its end, measured along the line.
@@ -222,7 +230,7 @@ function drawLines(o, lines) {
     // Stand still a moment, lift on the spot, then let the pen settle before it travels.
     g.push('G4 P80', slip ? `G1 ${at(l[l.length - 1], slip * rise)} Z${top} F600` : `G1 Z${top} F600`, `G1 Z${up} F600`, 'G4 P120');
   }
-  g.push('; Done. REMOVE THE PEN BEFORE A NORMAL PRINT OR HOMING.', `G1 Z${SET_Z + 10} F600`, 'G0 Y220 F4800', 'M400',
+  g.push('; Done. REMOVE THE PEN BEFORE A NORMAL PRINT OR HOMING.', 'G1 Z20 F600', 'G0 Y220 F4800', 'M400', 'BED_MESH_CLEAR',
     'M204 S5000 ; stock acceleration', 'M117 Done - remove pen', '');
   return g;
 }
@@ -432,7 +440,7 @@ function tracePic() {
     : mode === 'center' && r.thick > 0.05 * Math.max(pic.w, pic.h) ? ' انتبه: في مساحات سودا كبيرة. جرّب "حدود الأسود".' : '';
   draw();
 }
-const opts = () => Object.fromEntries(IDS.map(k => [k, $(k).value === '' ? NaN : +$(k).value]));
+const opts = () => ({ ...Object.fromEntries(IDS.map(k => [k, $(k).value === '' ? NaN : +$(k).value])), mesh: $('mesh').value });
 function el(n, a, parent) { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); parent.append(e); return e; }
 
 function draw() {
