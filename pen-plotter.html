@@ -60,12 +60,12 @@ li{margin-bottom:6px}
 </section>
 <section>
 <h2>2. الورقة (mm)</h2>
-<div class="sizes"><button type="button" data-w="105" data-h="148">A6</button><button type="button" data-w="148" data-h="210">A5</button><button type="button" data-w="100" data-h="100">10×10 cm</button><button type="button" id="turn">اقلب الورقة بالعرض</button></div>
+<div class="sizes"><button type="button" data-w="105" data-h="148">A6</button><button type="button" data-w="148" data-h="210">A5</button><button type="button" data-w="100" data-h="100">10×10 cm</button><button type="button" id="turn">اقلب الورقة بالعرض</button><button type="button" id="mid">بنص الصينية</button></div>
 <div class="row">
 <label>العرض<input type="number" id="pw" value="105" min="20" max="225"></label>
 <label>الطول<input type="number" id="ph" value="148" min="20" max="225"></label>
-<label>من شمال الصينية<input type="number" id="bx" value="60"></label>
-<label>من قدّام الصينية<input type="number" id="by" value="30"></label>
+<label>من شمال الصينية<input type="number" id="bx" value="65"></label>
+<label>من قدّام الصينية<input type="number" id="by" value="42"></label>
 <label>هامش فاضي<input type="number" id="margin" value="10" min="0" max="60"></label>
 </div>
 <p class="hint">فيك كمان تسحب الورقة عالرسم.</p>
@@ -170,6 +170,13 @@ function order(lines) {
   return out;
 }
 // o.dx: pen right of nozzle. o.dy: pen in FRONT of nozzle (towards Y0).
+// Paper corner that puts the paper in the middle of the bed. MID is the middle in the printer's own settings.
+// The pen sits in front of the nozzle, so tall paper moves forward as far as needed for the pen to reach the top of the drawing.
+const MID = 117.5;
+function centre(o) {
+  const c = (v, hi) => Math.max(0, Math.min(v, hi)), n = v => Number.isFinite(v) ? v : 0;
+  return [c(MID - o.pw / 2, BED - o.pw), c(Math.min(MID - o.ph / 2, MAX - n(o.dy) - (o.ph - n(o.margin))), BED - o.ph)];
+}
 function nozzleOrigin(o) { return [o.bx - o.dx, o.by + o.dy]; }
 function problem(o, lines) {
   for (const k of ['pw','ph','bx','by','margin','dx','dy','press','lift','slip','slip0','speed']) if (!Number.isFinite(o[k])) return 'في خانة فاضية أو رقمها غلط.';
@@ -461,14 +468,12 @@ function draw() {
   $('msg').textContent = err || `جاهز: ${ready.length} خط، حوالي ${Math.max(1, Math.round(minutes(o, ready)))} دقيقة رسم. النقطة البرتقالي هي زاوية الورقة اللي بيوقف عندها القلم.${note}`;
   $('save').disabled = !!err;
 }
-// Set the paper size and keep it on the bed, within the pen's reach.
-function paper(w, h) {
-  const o = opts(), c = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
-  $('pw').value = w; $('ph').value = h; $('bx').value = c(o.bx || 0, Math.max(0, o.dx || 0), Math.max(0, Math.min(BED, MAX + (o.dx || 0)) - w)); $('by').value = c(o.by || 0, Math.max(0, -(o.dy || 0)), Math.max(0, Math.min(BED, MAX - (o.dy || 0)) - h)); draw();
-}
+// Set the paper size and put its middle on the middle of the bed.
+function paper(w, h) { const o = { ...opts(), pw: w, ph: h }, [x, y] = centre(o); $('pw').value = w; $('ph').value = h; $('bx').value = x; $('by').value = y; draw(); }
 IDS.forEach(k => $(k).addEventListener('input', draw));
 document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => paper(+b.dataset.w, +b.dataset.h));
 $('turn').onclick = () => paper(+$('ph').value, +$('pw').value);
+$('mid').onclick = () => paper(+$('pw').value, +$('ph').value);
 $('frame').onchange = draw;
 $('test').onclick = () => { raw = testPattern(); name = 'pen-test'; note = ''; pic = null; $('pic').hidden = true; $('file').value = ''; draw(); };
 ['mode','limit','invert'].forEach(k => $(k).addEventListener('change', () => pic && tracePic()));

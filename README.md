@@ -96,6 +96,7 @@ Download `pen-plotter.html` and open it in a browser. Its text is in Arabic, so 
 | ارسم كادر أول شي | Draw a frame first, the size of the picture, to cut the paper along |
 | 2. الورقة | Paper width, height, distance from the left and front of the bed, empty margin |
 | اقلب الورقة بالعرض | Turn the paper sideways |
+| بنص الصينية | Put the paper in the middle of the bed. This is also the default |
 | 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, bed map (خريطة الصينية), lift height, tick correction at line end and line start, speed |
 | نزّل ملف G-code | Save the G-code |
 
@@ -114,7 +115,7 @@ This way the paper can be bigger than the picture and doesn't need to be cut fir
 |---|---|---|
 | ![The original picture](examples/eye-original.jpg) | ![Lines in the G-code](examples/eye-plan.png) | ![The drawing on paper](examples/eye-drawn.jpg) |
 
-The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first, 19 × 12.7 cm, and takes an estimated 25 minutes. Use A5 paper turned sideways, with its front left corner 8 mm from the left and 15 mm from the front of the bed, and a thin pen (about 0.3 mm). The black pupil was filled with close lines that were added separately, because the tool doesn't fill black areas.
+The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first, 19 × 12.7 cm, and takes an estimated 25 minutes. Use A5 paper turned sideways, with its front left corner 12.5 mm from the left and 42 mm from the front of the bed (the middle of the drawing is then in the middle of the bed), and a thin pen (about 0.3 mm). The black pupil was filled with close lines that were added separately, because the tool doesn't fill black areas.
 
 ### Tips
 
