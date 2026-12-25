@@ -1,0 +1,116 @@
+# Neptune 4 Pro pen plotter
+
+Turn an Elegoo Neptune 4 Pro into a pen plotter with one 3D print. Nothing to buy, no firmware or config changes, and the original print head stays in place.
+
+[العربية](README.ar.md)
+
+![The pen holder](images/holder.png)
+
+- The holder uses the **two screws that already hold the front cover** of the head.
+- The pen drops onto the paper **by its own weight**, so any pen sets its own height.
+- The file homes the printer, waits while you fit the pen, and continues when you set the print speed to 100% on the printer's screen.
+- [`pen-plotter.html`](pen-plotter.html) turns a black and white picture or an SVG into G-code. It runs in your browser, offline.
+
+Tested on one Neptune 4 Pro with the stock Elegoo configuration V1.6. Other Neptune 4 models are untested.
+
+## Files
+
+| File | What it is |
+|---|---|
+| [`holder/pen-holder.stl`](holder/pen-holder.stl) | Holder and clamp screw, ready to slice |
+| [`holder/pen-holder.3mf`](holder/pen-holder.3mf) | The same parts, with walls and infill saved for some slicers |
+| [`gcode/pen-test.gcode`](gcode/pen-test.gcode) | First drawing: square, circle and cross |
+| [`gcode/pen-lift-test.gcode`](gcode/pen-lift-test.gcode) | Eight numbered lines, for removing small ticks at line ends |
+| [`pen-plotter.html`](pen-plotter.html) | Picture or SVG to G-code |
+
+## 1. Print the holder
+
+![Parts on the print plate](images/print-plate.png)
+
+PLA, 0.2 mm layers, 4 walls, 40% infill, **no supports**. Keep the parts the way they lie in the file.
+
+It takes pens about 7 to 14 mm thick. A normal-length pen (about 14 cm) works best.
+
+## 2. Fit the holder
+
+1. Turn the printer off and let the head cool down.
+2. Remove the two front cover screws, one on each side of the head (2.0 mm hex key). Hold the cover so it doesn't fall.
+3. Put the holder over the cover. The **round hole goes on the left** and the **slot on the right**. Put the same two screws back. Each one should turn several full turns before it gets tight. If not, stop: the screw isn't holding.
+4. Push the head by hand all the way left and right. Nothing may touch the frame.
+5. Turn the clamp screw into the front by hand only.
+
+The slot fits screws that are about 59 to 63 mm apart.
+
+## 3. Draw
+
+> **Take the pen out before you start any file, home the printer or print normally.** The head goes down to the bed when it homes. With a pen fitted, it would push the pen into the bed.
+
+For the very first run, do everything without a pen, to see how the printer moves.
+
+1. **Take the pen out**, clear the bed, and start `pen-test.gcode`.
+2. The printer homes, rises 10 mm, moves above the front left corner of the paper area, beeps and waits there.
+3. Put a **scrap of paper** under the holder. Put the pen in, let it drop onto the scrap **by its own weight**, and tighten the clamp screw. Don't push the pen down.
+4. **Check the height:** pull the scrap out slowly. If the pen leaves a line on it, the height is right. If not, loosen the screw, let the pen drop again and repeat.
+5. Slide in the **real paper**, of the same thickness as the scrap. Put its front left corner under the pen tip, keep it straight, and fix all four corners with clear tape. The test needs at least 10 × 10 cm.
+6. Take your hands away. On the printer's screen, set the **print speed to 100%**. If it already shows 100%, set it to 50% and then back to 100%. After a few seconds the pen lifts and the drawing starts.
+7. When it finishes, **take the pen out**.
+
+**Don't use Pause or Resume** on the screen. The stock Pause moves the head away from the paper. To stop, cancel the file and take the pen out before doing anything else.
+
+The printer waits for about an hour. After that **it starts drawing by itself**, so don't leave it waiting with a pen fitted.
+
+![The test drawing](images/test-drawing.png)
+
+## 4. Draw your own picture
+
+Download `pen-plotter.html` and open it in a browser. Its text is in Arabic, so here is what each part does:
+
+| On the page | Meaning |
+|---|---|
+| 1. الرسمة | Choose a picture (PNG, JPG, WebP, BMP) or an SVG |
+| طريقة الرسم | One line through the middle of the black, or the outline of the black |
+| حدّ الأسود | How dark counts as black. Raise it if lines are missing, lower it if lines merge |
+| اعكس الألوان | Invert, for white lines on black |
+| ارسم كادر أول شي | Draw a frame first, the size of the picture, to cut the paper along |
+| 2. الورقة | Paper width, height, distance from the left and front of the bed, empty margin |
+| اقلب الورقة بالعرض | Turn the paper sideways |
+| 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, lift height, tick correction at line end and line start, speed |
+| نزّل ملف G-code | Save the G-code |
+
+- Black becomes lines and white stays empty. Line drawings and colouring pages work best. Photos don't work directly.
+- Solid black areas are not filled in.
+- The largest standard paper is A5. A4 doesn't fit, because the pen is about 50 mm in front of the nozzle.
+- With the holder fitted, measure how far the pen tip is in front of the nozzle, and enter it in the second box under "3. القلم" (50 by default).
+
+## Problems
+
+| What you see | What to do |
+|---|---|
+| Small ticks at the ends of lines | Draw `pen-lift-test.gcode`, find the cleanest line, and enter its numbers from the table below |
+| The line fades in some places | Raise the pen pressure (ضغط القلم) from 0.5 to 0.8 |
+| Long faint lines between shapes | The pen is slipping down. Tighten the clamp screw |
+| `Must home axis first` | Take the pen out, home from the screen, and start again |
+
+![The numbered lift test](images/lift-test.png)
+
+When the pen lifts, the holder springs back a little and the tip slides. The file moves the head the other way to cancel this. The default is line 6.
+
+| Line | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| End of line (زحطة آخر الخط) | 0 | 0.4 | 0.6 | 0.8 | 1.0 | **1.2** | 1.4 | 0 |
+| Start of line (زحطة أول الخط) | 0 | 0.2 | 0.4 | -0.2 | -0.4 | **0.6** | 0.8 | 0 |
+| Pen pressure (ضغط القلم) | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | **0.5** | 0.5 | 0.2 |
+
+## How the waiting works
+
+The stock Pause and Resume move the head and the filament, which doesn't suit a cold pen plotter. Instead, the file sets the speed to 0.1% (`M220 S0.1`) and makes tiny 0.002 mm moves on the spot. They are smaller than one motor step, so the head looks still. Setting the speed back to 100% lets the file run on.
+
+## Good to know
+
+- The holder is plastic and bends a little. Draw at 30 mm/s and don't press hard.
+- Use this at your own risk, and stay near the printer while it draws.
+- Made with the help of Claude.
+
+## License
+
+[MIT](LICENSE)

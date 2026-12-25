@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رسم بالقلم على Neptune 4 Pro</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--soft:#586660;--line:#d5dcd8;--main:#0b6b4f;--warn:#a33a12;--warnbg:#fdeee6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px 16px 48px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--soft);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;align-items:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:14px;color:var(--soft)}
+input[type=number]{width:100%;font:inherit;color:var(--ink);padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;direction:ltr;text-align:right}
+select{width:100%;font:inherit;color:var(--ink);padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--main)}
+input[type=file]{width:100%;font:inherit;font-size:14px}
+button{font:inherit;padding:9px 16px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button.go{background:var(--main);border-color:var(--main);color:#fff;font-weight:600;width:100%;padding:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #7cc7ae;outline-offset:1px}
+.hint{font-size:13.5px;color:var(--soft);margin:8px 0 0}
+#msg{border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:15px;background:#e6f3ee}
+#msg.bad{background:var(--warnbg);color:var(--warn)}
+#bed{width:100%;max-height:74vh;display:block;touch-action:none}
+#paper{cursor:grab}
+ol{margin:0;padding-inline-start:22px}
+li{margin-bottom:6px}
+.sizes{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.sizes button{padding:5px 12px;font-size:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>رسم بالقلم على Neptune 4 Pro</h1>
+<p class="sub">حدّد مكان الورقة، حط رسمتك، ونزّل ملف G-code. إعدادات الطابعة ما بتتغيّر.</p>
+<div class="grid">
+<div>
+<section>
+<h2>1. الرسمة</h2>
+<input type="file" id="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/bmp" aria-label="صورة أو ملف SVG">
+<p class="hint"><b>صورة أبيض وأسود</b> (PNG أو JPG): الأسود خطوط والأبيض فراغ. أو ملف SVG.</p>
+<div id="pic" hidden>
+<div class="row" style="margin-top:12px">
+<label>طريقة الرسم<select id="mode"><option value="center">خط واحد بنص الأسود</option><option value="edge">حدود الأسود</option></select></label>
+<label>حدّ الأسود<input type="range" id="limit" min="20" max="235" value="128"></label>
+</div>
+<label style="margin-top:8px"><input type="checkbox" id="invert"> اعكس الألوان (إذا الخطوط بيضا والخلفية سودا)</label>
+<p class="hint">إذا في خطوط ناقصة، زيد "حدّ الأسود". إذا طلعت خطوط زيادة أو لزقت ببعض، نزّله.</p>
+</div>
+<p class="hint">بالـ SVG، النص لازم يتحوّل لـ path قبل (بـ Inkscape: <bdi dir="ltr">Path &gt; Object to Path</bdi>).</p>
+<label style="margin-top:10px"><input type="checkbox" id="frame"> ارسم كادر أول شي على حجم الصورة (لتقص الورقة عليه)</label>
+<p style="margin:10px 0 0"><button id="test" type="button">رجّع رسمة التجربة</button></p>
+</section>
+<section>
+<h2>2. الورقة (mm)</h2>
+<div class="sizes"><button type="button" data-w="105" data-h="148">A6</button><button type="button" data-w="148" data-h="210">A5</button><button type="button" data-w="100" data-h="100">10×10 cm</button><button type="button" id="turn">اقلب الورقة بالعرض</button></div>
+<div class="row">
+<label>العرض<input type="number" id="pw" value="105" min="20" max="225"></label>
+<label>الطول<input type="number" id="ph" value="148" min="20" max="225"></label>
+<label>من شمال الصينية<input type="number" id="bx" value="60"></label>
+<label>من قدّام الصينية<input type="number" id="by" value="30"></label>
+<label>هامش فاضي<input type="number" id="margin" value="10" min="0" max="60"></label>
+</div>
+<p class="hint">فيك كمان تسحب الورقة عالرسم.</p>
+</section>
+<section>
+<h2>3. القلم (mm)</h2>
+<div class="row">
+<label>القلم يمين الـ nozzle<input type="number" id="dx" value="0"></label>
+<label>القلم قدّام الـ nozzle<input type="number" id="dy" value="50"></label>
+<label>ضغط القلم<input type="number" id="press" value="0.5" min="0" max="1.5" step="0.1"></label>
+<label>رفعة القلم<input type="number" id="lift" value="5" min="1" max="10" step="0.5"></label>
+<label>زحطة آخر الخط<input type="number" id="slip" value="1.2" min="-2" max="2" step="0.1"></label>
+<label>زحطة أول الخط<input type="number" id="slip0" value="0.6" min="-2" max="2" step="0.1"></label>
+<label>سرعة الرسم (mm/s)<input type="number" id="speed" value="30" min="5" max="100"></label>
+</div>
+<p class="hint">أول رقمين قيسهم بالمسطرة بعد ما تركّب الحامل، والتقريب بيكفّي. إذا القلم شمال الـ nozzle أو وراه، حط الرقم بالناقص.</p>
+</section>
+</div>
+<div>
+<section>
+<div id="msg" role="status"></div>
+<svg id="bed" viewBox="-12 -12 249 262" role="img" aria-label="صينية الطابعة من فوق ومكان الورقة"></svg>
+<p style="margin:14px 0 0"><button class="go" id="save" type="button">نزّل ملف G-code</button></p>
+</section>
+<section>
+<h2>شو بيصير لمّا تشغّل الملف</h2>
+<ol>
+<li><b>شيل القلم</b>، وفضّي الصينية، وشغّل الملف.</li>
+<li>الطابعة بتعمل homing على الحساس، بتطلع 10 mm، وبتروح على نفس الارتفاع لفوق زاوية الورقة (شمال قدّام). بتزمّر وبتنطرك هونيك، لحد ساعة.</li>
+<li>حط زاوية الورقة تحت القلم والصقها. فلّت القلم لينزل ويلمس الورقة، وشدّ البرغي.</li>
+<li>شيل إيديك، ومن شاشة الطابعة رجّع <b>سرعة الطباعة لـ 100%</b>. بعد كم ثانية بيرتفع القلم وبيبلّش الرسم. ما تستعمل Pause ولا Resume.</li>
+<li><b>أول مرة جرّب بلا قلم</b>، لتتأكد إن تغيير السرعة من الشاشة بيكمّل الملف.</li>
+<li>لمّا يخلص، <b>شيل القلم قبل ما تشغّل أي ملف تاني أو تعمل homing</b>، لأن الراس بينزل عالصينية.</li>
+</ol>
+</section>
+</div>
+</div>
+</main>
+<script>
+/*CORE-START*/
+const BED = 225, MAX = 230, SET_Z = 10;
+
+function testPattern() {
+  const out = [], P = (...a) => out.push(a);
+  P([0,0],[80,0],[80,80],[0,80],[0,0]);
+  P([40,30],[40,50]); P([30,40],[50,40]);
+  const c = []; for (let i = 0; i <= 90; i++) { const t = i / 90 * 2 * Math.PI; c.push([40 + 30 * Math.cos(t), 40 + 30 * Math.sin(t)]); }
+  out.push(c);
+  P([5,5],[5,15]); P([5,5],[15,5]);
+  return out;
+}
+// Lines come in with Y up. Scale to fit the paper inside its margin, centred.
+function fit(lines, w, h, margin) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const l of lines) for (const [x, y] of l) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const W = w - 2 * margin, H = h - 2 * margin;
+  if (!(W > 0 && H > 0) || !lines.length) return [];
+  const sx = x1 > x0 ? W / (x1 - x0) : Infinity, sy = y1 > y0 ? H / (y1 - y0) : Infinity;
+  let s = Math.min(sx, sy); if (!isFinite(s)) s = 1;
+  const ox = (w - s * (x1 - x0)) / 2, oy = (h - s * (y1 - y0)) / 2;
+  return lines.map(l => l.map(([x, y]) => [ox + s * (x - x0), oy + s * (y - y0)]));
+}
+// Lines for the paper, in drawing order. With a frame, it comes first and marks the edge of the whole picture (box = x0, y0, x1, y1).
+function layout(raw, box, o, tol) {
+  if (o.frame && raw.length && !box) { const f = raw.flat(), m = (k, i) => f.reduce((a, p) => Math[k](a, p[i]), f[0][i]); box = [m('min', 0), m('min', 1), m('max', 0), m('max', 1)]; }
+  const [a, b, c, d] = box || [], all = o.frame && raw.length ? [[[a, b], [c, b], [c, d], [a, d], [a, b]], ...raw] : raw;
+  const l = fit(all, o.pw, o.ph, o.margin).map(p => simplify(p, tol)).filter(p => p.length > 1);
+  return o.frame && l.length ? [l[0], ...order(l.slice(1))] : order(l);
+}
+function simplify(p, tol) {
+  if (p.length < 3) return p;
+  const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1;
+  const st = [[0, p.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let m = 0, k = -1;
+    const dx = p[b][0] - p[a][0], dy = p[b][1] - p[a][1], L2 = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      let t = L2 ? ((p[i][0] - p[a][0]) * dx + (p[i][1] - p[a][1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(p[i][0] - p[a][0] - t * dx, p[i][1] - p[a][1] - t * dy);
+      if (d > m) { m = d; k = i; }
+    }
+    if (m > tol) { keep[k] = 1; st.push([a, k], [k, b]); }
+  }
+  return p.filter((_, i) => keep[i]);
+}
+// Nearest-next ordering cuts pen-up travel.
+function order(lines) {
+  if (lines.length > 4000) return lines;
+  const left = lines.slice(), out = []; let c = [0, 0];
+  while (left.length) {
+    let bi = 0, bd = Infinity, rev = false;
+    left.forEach((l, i) => {
+      const e = l[l.length - 1], a = Math.hypot(l[0][0] - c[0], l[0][1] - c[1]), b = Math.hypot(e[0] - c[0], e[1] - c[1]);
+      if (a < bd) { bd = a; bi = i; rev = false; } if (b < bd) { bd = b; bi = i; rev = true; }
+    });
+    const l = left.splice(bi, 1)[0]; if (rev) l.reverse();
+    out.push(l); c = l[l.length - 1];
+  }
+  return out;
+}
+// o.dx: pen right of nozzle. o.dy: pen in FRONT of nozzle (towards Y0).
+function nozzleOrigin(o) { return [o.bx - o.dx, o.by + o.dy]; }
+function problem(o, lines) {
+  for (const k of ['pw','ph','bx','by','margin','dx','dy','press','lift','slip','slip0','speed']) if (!Number.isFinite(o[k])) return 'في خانة فاضية أو رقمها غلط.';
+  if (!lines.length) return 'ما في خطوط للرسم. جرّب هامش أصغر أو ملف تاني.';
+  if (o.press < 0 || o.press > 1.5) return 'ضغط القلم لازم يكون بين 0 و 1.5 mm.';
+  if (Math.abs(o.slip) > 2 || Math.abs(o.slip0) > 2) return 'رقم الزحطة لازم يكون بين -2 و 2.';
+  if (o.lift < 1 || o.lift > 10) return 'رفعة القلم لازم تكون بين 1 و 10 mm.';
+  if (o.speed < 5 || o.speed > 100) return 'السرعة لازم تكون بين 5 و 100 mm/s.';
+  if (o.bx < 0 || o.by < 0 || o.bx + o.pw > BED || o.by + o.ph > BED) return 'الورقة طالعة برّا الصينية.';
+  const [nx, ny] = nozzleOrigin(o);
+  const bad = (x, y) => nx + x < 0 || nx + x > MAX || ny + y < 0 || ny + y > MAX;
+  if (bad(0, 0)) return 'القلم ما بيوصل لزاوية الورقة. قرّب الورقة على المنطقة الخضرا.';
+  for (const l of lines) for (const [x, y] of l) if (bad(x, y)) return 'في جزء من الرسمة القلم ما بيوصله. حرّك الورقة على المنطقة الخضرا أو صغّرها.';
+  return '';
+}
+const num = v => (Math.round(v * 100) / 100 + 0).toFixed(2);
+const TITLE = '; Pen plot for Elegoo Neptune 4 Pro (Klipper). Plain G-code, no config changes.';
+const START = ['M104 S0', 'M140 S0', 'M107', 'BED_MESH_CLEAR', 'G21', 'G90'];
+// Normal homing on the sensor, then above the paper corner, at the height where the pen touches the paper.
+// Numbered lines, each with its own start and end correction, to pick the cleanest by eye. Line 8 also presses less.
+const TRIALS = [[0, 0], [0.4, 0.2], [0.6, 0.4], [0.8, -0.2], [1, -0.4], [1.2, 0.6], [1.4, 0.8], [0, 0, 0.2]];
+const DIGITS = [[[1,0],[1,4]], [[0,4],[2.5,4],[2.5,2],[0,2],[0,0],[2.5,0]], [[0,4],[2.5,4],[2.5,2],[0.5,2],[2.5,2],[2.5,0],[0,0]], [[0,4],[0,2],[2.5,2],[2.5,4],[2.5,0]],
+  [[2.5,4],[0,4],[0,2],[2.5,2],[2.5,0],[0,0]], [[2.5,4],[0,4],[0,0],[2.5,0],[2.5,2],[0,2]], [[0,4],[2.5,4],[1,0]], [[0,2],[0,4],[2.5,4],[2.5,0],[0,0],[0,2],[2.5,2]]];
+function slipTest(o) {
+  const x = o.pw / 2 - 28, top = o.ph / 2 + 24.5, out = [];
+  TRIALS.forEach(([slip, slip0, press = 0.5], i) => {
+    const y = top - i * 7, d = DIGITS[i].map(([u, v]) => [x + u, y - 2 + v]), l = [[x + 16, y], [x + 56, y]];
+    d.set = { slip: 0, slip0: 0, press: 0.5 }; l.set = { slip, slip0, press }; out.push(d, l);
+  });
+  return out;
+}
+function prepLines(o) {
+  const [nx, ny] = nozzleOrigin(o);
+  return ['; TAKE THE PEN OUT BEFORE STARTING: this homes on the bed sensor.', ...START, 'G28', 'G90', 'BED_MESH_CLEAR',
+    `G1 Z${SET_Z} F600 ; up to ${SET_Z} mm above the bed and stay there: this height = pen touching paper`, `G1 X${num(nx)} Y${num(ny)} F4800`, 'M400',
+    '; Drop the pen onto the paper corner and tighten it now.', 'M117 Drop pen on paper, tighten'];
+}
+// The point on a stroke a little before its end, measured along the line.
+// The holder tilts when the pen presses, so the tip slides toward the back (+Y) while the pen lifts, about 1.2 mm per mm of lift.
+// Measured on the user's photos; the tip still touches 1 mm up. The head moves the other way by `slip` mm per mm to cancel it.
+// `slip0` does the same at touch-down. 1.2 and 0.6 are line 6 of the numbered test, picked by the user on paper.
+// A line may carry its own slip, slip0 and press (the numbered test does).
+const CLEAR = 0.8; // still correcting this far above the height where the pen was set
+function drawLines(o, lines) {
+  const [nx, ny] = nozzleOrigin(o), up = num(SET_Z + o.lift), g = ['M117 Drawing', 'M204 S1000'];
+  const at = ([x, y], shift = 0) => `X${num(nx + x)} Y${num(shift ? Math.min(MAX, Math.max(0, ny + y - shift)) : ny + y)}`;
+  for (const l of lines) {
+    const { slip, slip0, press } = { ...o, ...l.set }, down = num(SET_Z - press), rise = press + CLEAR, top = num(SET_Z + CLEAR);
+    g.push(`G0 ${at(l[0], slip0 * rise)} F4800`);
+    if (slip0) g.push(`G1 Z${top} F600`, `G1 ${at(l[0])} Z${down} F600`); else g.push(`G1 Z${down} F600`);
+    g.push(`G1 ${at(l[1])} F${Math.round(o.speed * 60)}`);
+    for (let i = 2; i < l.length; i++) g.push(`G1 ${at(l[i])}`);
+    // Stand still a moment, lift on the spot, then let the pen settle before it travels.
+    g.push('G4 P80', slip ? `G1 ${at(l[l.length - 1], slip * rise)} Z${top} F600` : `G1 Z${top} F600`, `G1 Z${up} F600`, 'G4 P120');
+  }
+  g.push('; Done. REMOVE THE PEN BEFORE A NORMAL PRINT OR HOMING.', `G1 Z${SET_Z + 10} F600`, 'G0 Y220 F4800', 'M400',
+    'M204 S5000 ; stock acceleration', 'M117 Done - remove pen', '');
+  return g;
+}
+// One file on purpose: this printer homes whenever a file starts, so a second file would press a fitted pen into the bed.
+// No pause: this printer's screen shows Resume after a pause in the file, but pressing it never reaches Klipper (seen in klippy.log).
+// Instead the file crawls on the spot at 0.1 % speed. M220 applies to each new move, so raising the speed on the screen ends the wait.
+// The 0.002 mm moves are smaller than one motor step. The printer's web page also shows an OK button that sets the speed.
+const WAIT = 3600; // tiny moves that take 1 s each at 0.1 % speed, and next to nothing at normal speed
+const PROMPT = t => `RESPOND TYPE=command MSG="action:prompt_${t}"`;
+function waitMoves(prep) {
+  const [x, y] = prep.map(l => /^G1 X(-?[\d.]+) Y(-?[\d.]+)/.exec(l)).filter(Boolean).pop().slice(1).map(Number), dir = x + 0.002 > MAX ? -1 : 1, m = [];
+  for (let i = 0; i < WAIT; i++) m.push(`G1 X${(x + (i % 2 ? 0 : dir * 0.002)).toFixed(3)}`);
+  return ['M220 S0.1 ; crawl here. Setting the print speed back to 100 on the screen continues', `G1 Y${y.toFixed(3)} F120`, ...m, 'M220 S100', 'M400'];
+}
+function gcode(o, lines) {
+  const prep = prepLines(o);
+  return [TITLE, '; Homes, goes above the paper corner and waits at 0.1 % speed. Fit the pen, then set the print speed to 100 %.', 'M220 S100',
+    'M104 S0', 'M117 Waiting for a cold nozzle', 'TEMPERATURE_WAIT SENSOR=extruder MAXIMUM=60', ...prep,
+    PROMPT('begin Pen plotter'), PROMPT('text Fit the pen, tighten it, hands off, then press OK.'), PROMPT('button OK|M220 S100|primary'), PROMPT('show'),
+    'M300 P200 S1500 ; beep: ready for the pen', 'M117 Fit pen, then speed 100', ...waitMoves(prep), PROMPT('end'), 'G90', 'M82', `G1 Z${num(SET_Z + o.lift)} F600`, 'M400', ...drawLines(o, lines)].join('\n');
+}
+function minutes(o, lines) {
+  let d = 0, u = 0, c = [0, 0];
+  for (const l of lines) { u += Math.hypot(l[0][0] - c[0], l[0][1] - c[1]); for (let i = 1; i < l.length; i++) d += Math.hypot(l[i][0] - l[i-1][0], l[i][1] - l[i-1][1]); c = l[l.length - 1]; }
+  return (d / o.speed + u / 80 + lines.length * (2 * (o.lift + o.press) / 10 + 0.3)) / 60;
+}
+// Black-and-white picture to pen lines. g = brightness 0-255 per pixel, row by row from the top. Darker than `limit` is a line.
+// 'center' runs the pen once along the middle of each black line; 'edge' goes around each black area.
+function tracePicture(g, w, h, limit, mode) {
+  const W = w + 2, H = h + 2, ink = new Uint8Array(W * H), v = new Float32Array(W * H).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y + 1) * W + x + 1; v[i] = g[y * w + x]; if (v[i] < limit) ink[i] = 1; }
+  // Drop specks.
+  const N8 = [1, W + 1, W, W - 1, -1, -W - 1, -W, -W + 1], seen = new Uint8Array(W * H), speck = Math.max(4, Math.round((Math.max(w, h) / 400) ** 2 * 3));
+  const D = depth(ink, W, H), blob = new Uint8Array(W * H); let count = 0, blobs = 0;
+  for (let i = 0; i < ink.length; i++) if (ink[i] && !seen[i]) {
+    const q = [i]; seen[i] = 1; for (let k = 0; k < q.length; k++) for (const d of N8) { const j = q[k] + d; if (ink[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
+    if (q.length < speck) for (const j of q) { ink[j] = 0; v[j] = 255; } else {
+      // A filled spot (an eye, a dot) has no middle line to follow, so it gets its outline instead.
+      count += q.length; let r = 0; for (const j of q) r = Math.max(r, D[j]);
+      if (mode !== 'edge' && r >= 4 && q.length < 6 * r * r) { blobs++; for (const j of q) { blob[j] = 1; ink[j] = 0; } }
+    }
+  }
+  if (!count) return { lines: [], ink: 0, thick: 0 };
+  const res = mode === 'edge' ? edges(v, ink, W, H, limit) : centers(ink, D, W, H, N8);
+  if (blobs) res.lines.push(...edges(v, blob, W, H, limit).lines);
+  return { lines: res.lines.map(l => l.map(([x, y]) => [Math.min(w, Math.max(0, x - 0.5)), -Math.min(h, Math.max(0, y - 0.5))])), ink: count / (w * h), thick: res.thick };
+}
+function soften(p, closed, times) {
+  for (let t = 0; t < times; t++) {
+    const n = p.length, q = p.map(a => a.slice()); if (n < 4) return p;
+    for (let i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) { const a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n]; q[i] = [(a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4]; }
+    p = q;
+  }
+  return p;
+}
+function edges(v, ink, W, H, limit) {
+  // Marching squares: each crossing is keyed by the grid edge it sits on, so neighbouring cells join up exactly.
+  const next = new Map(), pos = k => { const i = k >> 1, j = k & 1 ? i + W : i + 1, t = (limit - v[i]) / (v[j] - v[i]), x = i % W, y = (i / W) | 0; return k & 1 ? [x, y + t] : [x + t, y]; };
+  const add = (a, b) => next.set(a, b);
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const i = y * W + x, c = ink[i] | ink[i + 1] << 1 | ink[i + W + 1] << 2 | ink[i + W] << 3; if (!c || c === 15) continue;
+    const T = i * 2, R = (i + 1) * 2 + 1, B = (i + W) * 2, L = i * 2 + 1;
+    ({ 1: [[L, T]], 2: [[T, R]], 3: [[L, R]], 4: [[R, B]], 5: [[L, B], [R, T]], 6: [[T, B]], 7: [[L, B]], 8: [[B, L]], 9: [[B, T]], 10: [[T, L], [B, R]], 11: [[B, R]], 12: [[R, L]], 13: [[R, T]], 14: [[T, L]] })[c].forEach(e => add(...e));
+  }
+  const lines = [];
+  while (next.size) { const s = next.keys().next().value, l = []; let k = s; while (next.has(k)) { l.push(pos(k)); const n = next.get(k); next.delete(k); k = n; } const p = soften(l, true, 2); p.push(p[0].slice()); if (p.length > 4) lines.push(p); }
+  return { lines, thick: 0 };
+}
+// Distance to the nearest white pixel, for the line thickness.
+function depth(ink, W, H) {
+  const D = new Float32Array(W * H);
+  for (let i = W + 1; i < D.length; i++) if (ink[i]) D[i] = Math.min(D[i - 1] + 1, D[i - W] + 1, D[i - W - 1] + 1.4, D[i - W + 1] + 1.4);
+  for (let i = D.length - W - 2; i >= 0; i--) if (ink[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + W] + 1, D[i + W + 1] + 1.4, D[i + W - 1] + 1.4);
+  return D;
+}
+function centers(ink, D, W, H, N8) {
+  const sk = ink.slice(); let area = 0; for (const p of ink) area += p;
+  // Zhang-Suen thinning down to one-pixel lines.
+  // A pixel is looked at again only when something next to it changed, which keeps large black areas quick.
+  const age = new Uint8Array(W * H).fill(2); let look = []; for (let i = 0; i < sk.length; i++) if (sk[i]) look.push(i);
+  for (let pass = 0; look.length; pass ^= 1) {
+    const kill = [], again = [];
+    for (const i of look) {
+      const n = sk[i - W], ne = sk[i - W + 1], e = sk[i + 1], se = sk[i + W + 1], s = sk[i + W], sw = sk[i + W - 1], o = sk[i - 1], nw = sk[i - W - 1], b = n + ne + e + se + s + sw + o + nw;
+      const stay = b < 2 || b > 6 || (!n && ne) + (!ne && e) + (!e && se) + (!se && s) + (!s && sw) + (!sw && o) + (!o && nw) + (!nw && n) !== 1
+        || (pass ? (n && e && o) || (n && s && o) : (n && e && s) || (e && s && o));
+      if (!stay) kill.push(i); else if (--age[i]) again.push(i);
+    }
+    for (const i of kill) sk[i] = 0;
+    look = again.filter(i => sk[i]);
+    for (const i of kill) for (const d of N8) { const j = i + d; if (sk[j]) { if (!age[j]) look.push(j); age[j] = 2; } }
+  }
+  const list = []; for (let i = 0; i < sk.length; i++) if (sk[i]) list.push(i);
+  // Neighbours along the thin line; a diagonal step does not count where a straight one leads there too.
+  const near = i => { const r = []; for (let k = 0; k < 8; k++) { const j = i + N8[k]; if (sk[j] && (k % 2 === 0 || !(sk[i + N8[k - 1]] || sk[i + N8[(k + 1) % 8]]))) r.push(j); } return r; };
+  const xy = i => [i % W, (i / W) | 0], nb = new Map(list.map(i => [i, near(i)])), group = new Map(), nodes = [];
+  // Pixels where three or more lines meet are grouped into one crossing.
+  for (const i of list) if (nb.get(i).length > 2 && !group.has(i)) {
+    const q = [i]; group.set(i, nodes.length); for (let k = 0; k < q.length; k++) for (const j of nb.get(q[k])) if (nb.get(j).length > 2 && !group.has(j)) { group.set(j, nodes.length); q.push(j); }
+    const c = q.map(xy).reduce((a, b) => [a[0] + b[0], a[1] + b[1]]); nodes.push({ at: [c[0] / q.length, c[1] / q.length], r: Math.max(...q.map(j => D[j])) });
+  }
+  const used = new Set(), segs = [], lines = [], dots = [];
+  const walk = (from, i) => { const px = [i]; let prev = from; used.add(i); for (;;) { const n = nb.get(px[px.length - 1]).filter(j => j !== prev); const g = n.find(j => group.has(j)); if (g !== undefined && (px.length > 1 || group.get(g) !== group.get(from) || n.length > 0)) return [px, group.get(g)]; const j = n.find(k => !used.has(k)); if (j === undefined) return [px, -1]; prev = px[px.length - 1]; used.add(j); px.push(j); } };
+  for (const [i, k] of group) for (const j of nb.get(i)) if (!group.has(j) && !used.has(j)) { const [px, end] = walk(i, j); segs.push({ a: k, b: end, p: [nodes[k].at, ...px.map(xy), ...(end >= 0 ? [nodes[end].at] : [])] }); }
+  for (const i of list) if (!used.has(i) && !group.has(i) && nb.get(i).length < 2) { const [px] = walk(-1, i); if (px.length < 3) dots.push(i); else segs.push({ a: -1, b: -1, p: px.map(xy) }); }
+  for (const i of list) if (!used.has(i) && !group.has(i)) { const px = [i]; used.add(i); for (let j; (j = nb.get(px[px.length - 1]).find(k => !used.has(k))) !== undefined;) { used.add(j); px.push(j); } const p = soften(px.map(xy), true, 3); p.push(p[0].slice()); lines.push(p); }
+  // Thinning leaves short whiskers on thick lines: drop loose ends no longer than the line is thick.
+  const len = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+  const kept = segs.filter(s => !((s.a < 0) !== (s.b < 0) && len(s.p) < 1.6 * nodes[Math.max(s.a, s.b)].r + 1));
+  // At each crossing go straight on where possible, so the pen lifts less.
+  const ends = nodes.map(() => []); kept.forEach((s, i) => { if (s.a >= 0) ends[s.a].push([i, 0]); if (s.b >= 0) ends[s.b].push([i, 1]); });
+  const link = new Map(), dir = ([i, e]) => { const p = kept[i].p, n = p.length, m = Math.min(n - 1, 8), a = e ? p[n - 1] : p[0], b = e ? p[n - 1 - m] : p[m], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  for (const E of ends) {
+    const d = E.map(dir), c = []; for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) c.push([d[i][0] * d[j][0] + d[i][1] * d[j][1], i, j]);
+    const free = E.map(() => true); c.sort((a, b) => a[0] - b[0]).forEach(([q, i, j]) => { if (free[i] && free[j] && (q < -0.5 || E.length === 2)) { free[i] = free[j] = false; link.set(E[i].join(), E[j]); link.set(E[j].join(), E[i]); } });
+  }
+  const width = area / Math.max(1, list.length), done = new Set(), chain = (i, e) => { let p = []; for (let c = [i, e]; c && !done.has(c[0]);) { done.add(c[0]); const q = c[1] ? kept[c[0]].p.slice().reverse() : kept[c[0]].p; p = p.concat(p.length ? q.slice(1) : q); c = link.get([c[0], c[1] ? 0 : 1].join()); } return p; };
+  // A crumb at a crossing, no longer than the line is thick, would sit under the ink of the lines around it.
+  const push = (p, s) => { if (len(p) > 1.5 * width || (s.a < 0 && s.b < 0)) lines.push(soften(p, false, 3)); };
+  kept.forEach((s, i) => { for (const e of [0, 1]) if (!done.has(i) && !link.has([i, e].join())) push(chain(i, e), s); });
+  kept.forEach((s, i) => { if (!done.has(i)) push(chain(i, 0), s); });
+  for (const i of dots) { const [x, y] = xy(i), r = Math.max(0.6, D[i] * 0.5); lines.push([[x - r, y], [x + r, y]]); }
+  const total = lines.reduce((s, l) => s + len(l), 0);
+  return { lines, thick: area / Math.max(1, total) };
+}
+/*CORE-END*/
+
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const IDS = ['pw','ph','bx','by','margin','dx','dy','press','lift','slip','slip0','speed'];
+let raw = testPattern(), name = 'pen-test', note = '', ready = [], pic = null;
+
+// Split a path at each moveto, so that pen-up gaps are never drawn.
+function subpaths(d) {
+  const N = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+  const num = /[\s,]*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y, flag = /[\s,]*([01])/y, cmd = /[\s,]*([a-zA-Z])/y;
+  let i = 0, x = 0, y = 0, sx = 0, sy = 0, cur = null; const out = [];
+  const take = re => { re.lastIndex = i; const m = re.exec(d); if (m) i = re.lastIndex; return m && m[1]; };
+  for (;;) {
+    let c = take(cmd); if (!c) break;
+    let C = c.toUpperCase(); if (!(C in N)) break;
+    if (C === 'Z') { if (cur) cur.d += 'Z'; x = sx; y = sy; continue; }
+    for (let first = true; ; first = false) {
+      const a = [], start = i; let ok = true;
+      for (let k = 0; k < N[C]; k++) { const v = take(C === 'A' && (k === 3 || k === 4) ? flag : num); if (v == null) { ok = false; break; } a.push(+v); }
+      if (!ok) { i = start; break; }
+      const rel = c !== C;
+      if (C === 'M' && first) {
+        x = a[0] + (rel ? x : 0); y = a[1] + (rel ? y : 0); sx = x; sy = y;
+        cur = { d: `M${x} ${y}` }; out.push(cur);
+        c = rel ? 'l' : 'L'; C = 'L'; continue;
+      }
+      if (!cur) return [];
+      if (/Z$/.test(cur.d)) { cur = { d: `M${x} ${y}` }; out.push(cur); }
+      cur.d += c + a.join(' ');
+      if (C === 'H') x = a[0] + (rel ? x : 0);
+      else if (C === 'V') y = a[0] + (rel ? y : 0);
+      else { const n = a.length; x = a[n - 2] + (rel ? x : 0); y = a[n - 1] + (rel ? y : 0); }
+    }
+  }
+  return out.map(s => s.d);
+}
+function readSvg(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  if (doc.querySelector('parsererror') || doc.documentElement.localName !== 'svg') throw new Error('الملف مش SVG صالح.');
+  doc.querySelectorAll('script,foreignObject,image,style,animate,set,animateTransform').forEach(e => e.remove());
+  doc.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => /^on/i.test(a.name) && e.removeAttribute(a.name)));
+  const skipped = doc.querySelectorAll('text,use').length;
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden';
+  const root = document.importNode(doc.documentElement, true);
+  if (!root.getAttribute('viewBox')) { root.setAttribute('width', 1000); root.setAttribute('height', 1000); }
+  box.append(root); document.body.append(box);
+  const lines = [], els = [...root.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')]
+    .filter(e => !e.closest('defs,clipPath,mask,symbol,marker,pattern') && !e.closest('[display=none]'));
+  try {
+    const inv = root.getScreenCTM().inverse(), jobs = [];
+    for (const e of els) {
+      const m = inv.multiply(e.getScreenCTM());
+      if (e.localName === 'path') for (const d of subpaths(e.getAttribute('d') || '')) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); jobs.push([p, m]); }
+      else jobs.push([e, m]);
+    }
+    const total = jobs.reduce((s, [e]) => s + e.getTotalLength(), 0), rootStep = Math.max(total / 60000, 1e-9);
+    for (const [e, m] of jobs) {
+      const L = e.getTotalLength(); if (!(L > 0)) continue;
+      const n = Math.max(2, Math.min(4000, Math.ceil(L / rootStep))), l = [];
+      for (let i = 0; i <= n; i++) { const p = e.getPointAtLength(L * i / n); l.push([m.a * p.x + m.c * p.y + m.e, -(m.b * p.x + m.d * p.y + m.f)]); }
+      lines.push(l);
+    }
+  } finally { box.remove(); }
+  if (!lines.length) throw new Error('ما لقيت خطوط بالملف. إذا فيه نص أو صورة، حوّلهم لـ path قبل.');
+  return { lines, skipped };
+}
+// Brightness of each pixel on white paper, at most 1600 pixels on the long side.
+async function readPicture(file) {
+  let b; try { b = await createImageBitmap(file); } catch { throw new Error('ما قدرت إفتح الصورة. جرّب PNG أو JPG.'); }
+  const k = Math.min(1, 1600 / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), h = Math.max(1, Math.round(b.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); let mid = 0;
+  for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]; if (g[i] > 60 && g[i] < 195) mid++; }
+  return { g, w, h, grey: mid / g.length };
+}
+function tracePic() {
+  const mode = $('mode').value, g = $('invert').checked ? pic.g.map(v => 255 - v) : pic.g, r = tracePicture(g, pic.w, pic.h, +$('limit').value, mode);
+  raw = r.lines;
+  note = !raw.length ? '' : r.ink > 0.5 ? ' انتبه: أكتر الصورة أسود. إذا الخلفية هي السودا، علّم "اعكس الألوان".'
+    : pic.grey > 0.2 ? ' انتبه: الصورة فيها رمادي كتير، يعني مش أبيض وأسود صافي. النتيجة ممكن ما تكون منيحة.'
+    : mode === 'center' && r.thick > 0.05 * Math.max(pic.w, pic.h) ? ' انتبه: في مساحات سودا كبيرة. جرّب "حدود الأسود".' : '';
+  draw();
+}
+const opts = () => Object.fromEntries(IDS.map(k => [k, $(k).value === '' ? NaN : +$(k).value]));
+function el(n, a, parent) { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); parent.append(e); return e; }
+
+function draw() {
+  const o = opts(), bed = $('bed'); bed.replaceChildren();
+  ready = layout(raw, pic && [0, -pic.h, pic.w, 0], { ...o, frame: $('frame').checked }, pic ? 0.05 : 0.03);
+  const err = problem(o, ready), Y = y => BED - y;
+  el('rect', { x: 0, y: 0, width: BED, height: BED, rx: 4, fill: '#e3e7e5', stroke: '#9aa8a1' }, bed);
+  const rx0 = Math.max(0, o.dx), rx1 = Math.min(BED, MAX + o.dx), ry0 = Math.max(0, -o.dy), ry1 = Math.min(BED, MAX - o.dy);
+  if (rx1 > rx0 && ry1 > ry0) el('rect', { x: rx0, y: Y(ry1), width: rx1 - rx0, height: ry1 - ry0, fill: '#cfe8dd', stroke: '#0b6b4f', 'stroke-dasharray': '4 3', 'stroke-width': .7 }, bed);
+  el('text', { x: BED / 2, y: BED + 13, 'text-anchor': 'middle', 'font-size': 9, fill: '#586660' }, bed).textContent = 'قدّام الطابعة';
+  if (o.pw > 0 && o.ph > 0 && Number.isFinite(o.bx + o.by)) {
+    const g = el('g', { id: 'paper', transform: `translate(${o.bx} ${Y(o.by)})` }, bed);
+    el('rect', { x: 0, y: -o.ph, width: o.pw, height: o.ph, fill: '#fff', stroke: err ? '#a33a12' : '#17211d', 'stroke-width': .8 }, g);
+    el('path', { d: ready.map(l => 'M' + l.map(p => `${p[0].toFixed(2)} ${(-p[1]).toFixed(2)}`).join('L')).join(''), fill: 'none', stroke: '#1c3faa', 'stroke-width': .6 }, g);
+    el('circle', { cx: 0, cy: 0, r: 3, fill: '#d2480f' }, g);
+  }
+  $('msg').className = err ? 'bad' : '';
+  $('msg').textContent = err || `جاهز: ${ready.length} خط، حوالي ${Math.max(1, Math.round(minutes(o, ready)))} دقيقة رسم. النقطة البرتقالي هي زاوية الورقة اللي بيوقف عندها القلم.${note}`;
+  $('save').disabled = !!err;
+}
+// Set the paper size and keep it on the bed, within the pen's reach.
+function paper(w, h) {
+  const o = opts(), c = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+  $('pw').value = w; $('ph').value = h; $('bx').value = c(o.bx || 0, Math.max(0, o.dx || 0), Math.max(0, Math.min(BED, MAX + (o.dx || 0)) - w)); $('by').value = c(o.by || 0, Math.max(0, -(o.dy || 0)), Math.max(0, Math.min(BED, MAX - (o.dy || 0)) - h)); draw();
+}
+IDS.forEach(k => $(k).addEventListener('input', draw));
+document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => paper(+b.dataset.w, +b.dataset.h));
+$('turn').onclick = () => paper(+$('ph').value, +$('pw').value);
+$('frame').onchange = draw;
+$('test').onclick = () => { raw = testPattern(); name = 'pen-test'; note = ''; pic = null; $('pic').hidden = true; $('file').value = ''; draw(); };
+['mode','limit','invert'].forEach(k => $(k).addEventListener('change', () => pic && tracePic()));
+$('file').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const svg = /\.svg$/i.test(file.name) || file.type === 'image/svg+xml';
+    if (!svg) { pic = await readPicture(file); name = file.name.replace(/\.\w+$/, '').replace(/[^\w-]+/g, '_') || 'drawing'; $('invert').checked = false; $('limit').value = 128; $('pic').hidden = false; tracePic(); return; }
+    pic = null; $('pic').hidden = true;
+    const r = readSvg(await file.text()); raw = r.lines; name = file.name.replace(/\.svg$/i, '').replace(/[^\w-]+/g, '_') || 'drawing';
+    note = r.skipped ? ` انتبه: في ${r.skipped} عنصر (نص أو نسخة) ما رح ينرسم، حوّله لـ path.` : ''; draw();
+  } catch (x) { $('msg').className = 'bad'; $('msg').textContent = x.message; $('save').disabled = true; }
+};
+let drag = null;
+const pt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('bed').getScreenCTM().inverse()); return [p.x, p.y]; };
+$('bed').addEventListener('pointerdown', e => { if (!e.target.closest('#paper')) return; const p = pt(e); drag = [p[0] - +$('bx').value, p[1] + +$('by').value]; $('bed').setPointerCapture(e.pointerId); });
+$('bed').addEventListener('pointermove', e => {
+  if (!drag) return; const p = pt(e), o = opts(), c = (v, m) => Math.round(Math.max(0, Math.min(Math.max(0, m), v)));
+  $('bx').value = c(p[0] - drag[0], BED - o.pw); $('by').value = c(drag[1] - p[1], BED - o.ph); draw();
+});
+['pointerup','pointercancel'].forEach(t => $('bed').addEventListener(t, () => drag = null));
+$('save').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([gcode(opts(), ready)], { type: 'text/plain' }));
+  a.download = name + '.gcode'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+draw();
+</script>
+</body>
+</html>
