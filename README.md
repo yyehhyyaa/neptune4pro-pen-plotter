@@ -4,6 +4,10 @@ Turn an Elegoo Neptune 4 Pro into a pen plotter with one 3D print. Nothing to bu
 
 [العربية](README.ar.md)
 
+![An eye drawn by the printer](examples/eye-drawn.jpg)
+
+*Drawn by a Neptune 4 Pro, then cut along the frame.*
+
 ![The pen holder](images/holder.png)
 
 - The holder uses the **two screws that already hold the front cover** of the head.
@@ -22,6 +26,7 @@ Tested on one Neptune 4 Pro with the stock Elegoo configuration V1.6. Other Nept
 | [`gcode/pen-test.gcode`](gcode/pen-test.gcode) | First drawing: square, circle and cross |
 | [`gcode/pen-lift-test.gcode`](gcode/pen-lift-test.gcode) | Eight numbered lines, for removing small ticks at line ends |
 | [`pen-plotter.html`](pen-plotter.html) | Picture or SVG to G-code |
+| [`examples/eye.gcode`](examples/eye.gcode) | The eye drawing shown above |
 
 ## 1. Print the holder
 
@@ -76,6 +81,25 @@ Download `pen-plotter.html` and open it in a browser. Its text is in Arabic, so 
 | اقلب الورقة بالعرض | Turn the paper sideways |
 | 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, lift height, tick correction at line end and line start, speed |
 | نزّل ملف G-code | Save the G-code |
+
+### Cut the paper to the size of the picture
+
+1. In the tool, tick **ارسم كادر أول شي على حجم الصورة** (draw a frame first).
+2. The printer draws a frame around the picture before anything else, exactly the size of the picture.
+3. Watch the frame while it is drawn. If the pen goes off the paper, cancel, take the pen out and move the paper.
+4. When the drawing is finished, take the pen out, remove the tape and **cut the paper along the frame**.
+
+This way the paper can be bigger than the picture and doesn't need to be cut first.
+
+### Example: from picture to paper
+
+| 1. The picture | 2. The lines in the G-code | 3. The result on paper |
+|---|---|---|
+| ![The original picture](examples/eye-original.jpg) | ![Lines in the G-code](examples/eye-plan.png) | ![The drawing on paper](examples/eye-drawn.jpg) |
+
+The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first, 19 × 12.7 cm, and takes an estimated 25 minutes. Use A5 paper turned sideways, with its front left corner 8 mm from the left and 15 mm from the front of the bed, and a thin pen (about 0.3 mm). The black pupil was filled with close lines that were added separately, because the tool doesn't fill black areas.
+
+### Tips
 
 - Black becomes lines and white stays empty. Line drawings and colouring pages work best. Photos don't work directly.
 - Solid black areas are not filled in.
