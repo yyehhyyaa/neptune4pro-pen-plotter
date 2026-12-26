@@ -48,11 +48,12 @@ li{margin-bottom:6px}
 <p class="hint"><b>صورة أبيض وأسود</b> (PNG أو JPG): الأسود خطوط والأبيض فراغ. أو ملف SVG.</p>
 <div id="pic" hidden>
 <div class="row" style="margin-top:12px">
-<label>طريقة الرسم<select id="mode"><option value="center">خط واحد بنص الأسود</option><option value="edge">حدود الأسود</option></select></label>
+<label>طريقة الرسم<select id="mode"><option value="center">خطوط، وتعباية المساحات السودا</option><option value="edge">حدود الأسود</option></select></label>
 <label>حدّ الأسود<input type="range" id="limit" min="20" max="235" value="128"></label>
 </div>
 <label style="margin-top:8px"><input type="checkbox" id="invert"> اعكس الألوان (إذا الخطوط بيضا والخلفية سودا)</label>
-<p class="hint">إذا في خطوط ناقصة، زيد "حدّ الأسود". إذا طلعت خطوط زيادة أو لزقت ببعض، نزّله.</p>
+<p style="margin:10px 0 0"><button id="spin" type="button">دوّر الصورة</button></p>
+<p class="hint">إذا في خطوط خفيفة ناقصة، زيد "حدّ الأسود". إذا طلعت خطوط زيادة، نزّله. إذا التفاصيل الصغيرة (متل الوجوه) مش واضحة، كبّر الورقة أو نزّل الهامش.</p>
 </div>
 <p class="hint">بالـ SVG، النص لازم يتحوّل لـ path قبل (بـ Inkscape: <bdi dir="ltr">Path &gt; Object to Path</bdi>).</p>
 <label style="margin-top:10px"><input type="checkbox" id="frame"> ارسم كادر أول شي على حجم الصورة (لتقص الورقة عليه)</label>
@@ -75,6 +76,7 @@ li{margin-bottom:6px}
 <div class="row">
 <label>القلم يمين الـ nozzle<input type="number" id="dx" value="0"></label>
 <label>القلم قدّام الـ nozzle<input type="number" id="dy" value="50"></label>
+<label>سماكة خط القلم<input type="number" id="pen" value="0.2" min="0.1" max="2" step="0.1"></label>
 <label>ضغط القلم<input type="number" id="press" value="0.2" min="0" max="1.5" step="0.1"></label>
 <label>خريطة الصينية<select id="mesh"><option value="11">11 (العادية)</option><option value="6">6</option><option value="">بلا خريطة</option></select></label>
 <label>رفعة القلم<input type="number" id="lift" value="5" min="1" max="10" step="0.5"></label>
@@ -97,8 +99,8 @@ li{margin-bottom:6px}
 <ol>
 <li><b>شيل القلم</b>، وفضّي الصينية، وشغّل الملف.</li>
 <li>الطابعة بتعمل homing على الحساس، بتطلع 10 mm، وبتروح لفوق زاوية الورقة (شمال قدّام)، وبتنزل لـ 5 mm. بتزمّر وبتنطرك هونيك، لحد ساعة.</li>
-<li>حط زاوية الورقة تحت القلم والصقها. فلّت القلم لينزل ويلمس الورقة، وشدّ البرغي.</li>
-<li>شيل إيديك، ومن شاشة الطابعة رجّع <b>سرعة الطباعة لـ 100%</b>. بعد كم ثانية بيرتفع القلم وبيبلّش الرسم. ما تستعمل Pause ولا Resume.</li>
+<li><b>عيّر القلم:</b> حط قصقوصة من نفس الورق تحت القلم. فلّت القلم لينزل بوزنه، وشدّ البرغي. رجّع <b>سرعة الطباعة لـ 100%</b> من الشاشة، فبيعلى القلم. انطر زمّورين.</li>
+<li><b>حط الورقة:</b> زاويتها تحت راس القلم، والصقها على مهلك، القلم بالهوا. شيل إيديك، ورجّع <b>السرعة لـ 100%</b> مرة تانية. بعد كم ثانية بيبلّش الرسم. ما تستعمل Pause ولا Resume.</li>
 <li><b>أول مرة جرّب بلا قلم</b>، لتتأكد إن تغيير السرعة من الشاشة بيكمّل الملف.</li>
 <li>لمّا يخلص، <b>شيل القلم قبل ما تشغّل أي ملف تاني أو تعمل homing</b>، لأن الراس بينزل عالصينية.</li>
 </ol>
@@ -156,7 +158,7 @@ function simplify(p, tol) {
 }
 // Nearest-next ordering cuts pen-up travel.
 function order(lines) {
-  if (lines.length > 4000) return lines;
+  if (lines.length > 12000) return lines;
   const left = lines.slice(), out = []; let c = [0, 0];
   while (left.length) {
     let bi = 0, bd = Infinity, rev = false;
@@ -225,17 +227,28 @@ function prepLines(o) {
 // `slip0` does the same at touch-down. 1.2 and 0.6 are line 6 of the numbered test, picked by the user on paper.
 // A line may carry its own slip, slip0 and press (the numbered test does).
 const CLEAR = 0.8; // still correcting this far above the height where the pen was set
+// Ink spreads where a wet pen stands still, so the pen never waits on the paper: it lands at half pressure, presses down over
+// the first bit of the line while already moving, eases off over the last bit, and lifts at once.
+const RAMP = 1; // mm of line used for each of the two
 function drawLines(o, lines) {
-  const [nx, ny] = nozzleOrigin(o), up = num(SET_Z + o.lift), g = ['M117 Drawing', 'M204 S1000'];
+  const [nx, ny] = nozzleOrigin(o), up = num(SET_Z + o.lift), top = num(SET_Z + CLEAR), g = ['M117 Drawing', 'M204 S1000'];
   const at = ([x, y], shift = 0) => `X${num(nx + x)} Y${num(shift ? Math.min(MAX, Math.max(0, ny + y - shift)) : ny + y)}`;
   for (const l of lines) {
-    const { slip, slip0, press } = { ...o, ...l.set }, down = num(SET_Z - press), rise = press + CLEAR, top = num(SET_Z + CLEAR);
-    g.push(`G0 ${at(l[0], slip0 * rise)} F4800`);
-    if (slip0) g.push(`G1 Z${top} F600`, `G1 ${at(l[0])} Z${down} F600`); else g.push(`G1 Z${down} F600`);
-    g.push(`G1 ${at(l[1])} F${Math.round(o.speed * 60)}`);
-    for (let i = 2; i < l.length; i++) g.push(`G1 ${at(l[i])}`);
-    // Stand still a moment, lift on the spot, then let the pen settle before it travels.
-    g.push('G4 P80', slip ? `G1 ${at(l[l.length - 1], slip * rise)} Z${top} F600` : `G1 Z${top} F600`, `G1 Z${up} F600`, 'G4 P120');
+    const { slip, slip0, press } = { ...o, ...l.set }, half = press / 2, rise = press + CLEAR, soft = num(SET_Z - half);
+    const s = [0]; for (let i = 1; i < l.length; i++) s.push(s[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]));
+    const all = s[s.length - 1], r = Math.min(RAMP, all / 3), p = [];
+    for (let i = 0; i < l.length; i++) {
+      if (i) for (const c of [r, all - r]) if (c > s[i - 1] + 1e-6 && c < s[i] - 1e-6) { const t = (c - s[i - 1]) / (s[i] - s[i - 1]); p.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * t, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * t, c]); }
+      p.push([l[i][0], l[i][1], s[i]]);
+    }
+    const start = l[0], end = l[l.length - 1];
+    g.push(`G0 ${at(start, slip0 * rise)} F4800`, `G1 Z${top} F600`, slip0 ? `G1 ${at(start, slip0 * half)} Z${soft} F600` : `G1 Z${soft} F600`);
+    let z = soft, f = ` F${Math.round(o.speed * 60)}`;
+    for (const q of p.slice(1)) {
+      const first = q[2] < r - 1e-6, last = q[2] > all - r + 1e-6, high = r ? half * (first ? 1 - q[2] / r : last ? 1 - (all - q[2]) / r : 0) : half, zn = num(SET_Z - press + high);
+      g.push(`G1 ${at(q, (last ? slip : slip0) * high)}${zn !== z ? ` Z${zn}` : ''}${f}`); z = zn; f = '';
+    }
+    g.push(slip ? `G1 ${at(end, slip * rise)} Z${top} F600` : `G1 Z${top} F600`, `G1 Z${up} F600`, 'G4 P120');
   }
   g.push('; Done. REMOVE THE PEN BEFORE A NORMAL PRINT OR HOMING.', 'G1 Z20 F600', 'G0 Y220 F4800', 'M400', 'BED_MESH_CLEAR',
     'M204 S5000 ; stock acceleration', 'M117 Done - remove pen', '');
@@ -254,36 +267,134 @@ function waitMoves(prep) {
 }
 function gcode(o, lines) {
   const prep = prepLines(o);
-  return [TITLE, '; Homes, goes above the paper corner and waits at 0.1 % speed. Fit the pen, then set the print speed to 100 %.', 'M220 S100',
+  return [TITLE, '; Homes, goes above the paper corner and waits at 0.1 % speed. Fit the pen on a scrap, set the print speed to 100 %: the pen lifts and waits again. Tape the paper, set 100 % again.', 'M220 S100',
     'M104 S0', 'M117 Waiting for a cold nozzle', 'TEMPERATURE_WAIT SENSOR=extruder MAXIMUM=60', ...prep,
-    PROMPT('begin Pen plotter'), PROMPT('text Fit the pen, tighten it, hands off, then press OK.'), PROMPT('button OK|M220 S100|primary'), PROMPT('show'),
-    'M300 P200 S1500 ; beep: ready for the pen', 'M117 Fit pen, then speed 100', ...waitMoves(prep), PROMPT('end'), 'G90', 'M82', `G1 Z${num(SET_Z + o.lift)} F600`, 'M400', ...drawLines(o, lines)].join('\n');
+    PROMPT('begin Pen plotter'), PROMPT('text Fit the pen on a scrap of paper, tighten it, then press OK.'), PROMPT('button OK|M220 S100|primary'), PROMPT('show'),
+    'M300 P200 S1500 ; beep: ready for the pen', 'M117 Fit pen, then speed 100', ...waitMoves(prep), PROMPT('end'), 'G90', 'M82', `G1 Z${num(SET_Z + o.lift)} F600`, 'M400',
+    // Second wait with the pen in the air, so it does not bleed into the paper while the paper is taped down.
+    // The 10 s pause first: some people set 50 % and then 100 %, and the second change must not end this wait too.
+    'M117 Pen up, wait for 2 beeps', 'G4 P10000', PROMPT('begin Pen plotter'), PROMPT('text Tape the paper under the pen, hands off, then press OK.'), PROMPT('button OK|M220 S100|primary'), PROMPT('show'),
+    'M300 P200 S1500 ; two beeps: ready for the paper', 'M300 P200 S1500', 'M117 Tape paper, then speed 100', ...waitMoves(prep), PROMPT('end'), ...drawLines(o, lines)].join('\n');
 }
 function minutes(o, lines) {
   let d = 0, u = 0, c = [0, 0];
   for (const l of lines) { u += Math.hypot(l[0][0] - c[0], l[0][1] - c[1]); for (let i = 1; i < l.length; i++) d += Math.hypot(l[i][0] - l[i-1][0], l[i][1] - l[i-1][1]); c = l[l.length - 1]; }
   return (d / o.speed + u / 80 + lines.length * (2 * (o.lift + o.press) / 10 + 0.3)) / 60;
 }
-// Black-and-white picture to pen lines. g = brightness 0-255 per pixel, row by row from the top. Darker than `limit` is a line.
-// 'center' runs the pen once along the middle of each black line; 'edge' goes around each black area.
-function tracePicture(g, w, h, limit, mode) {
-  const W = w + 2, H = h + 2, ink = new Uint8Array(W * H), v = new Float32Array(W * H).fill(255);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y + 1) * W + x + 1; v[i] = g[y * w + x]; if (v[i] < limit) ink[i] = 1; }
-  // Drop specks.
-  const N8 = [1, W + 1, W, W - 1, -1, -W - 1, -W, -W + 1], seen = new Uint8Array(W * H), speck = Math.max(4, Math.round((Math.max(w, h) / 400) ** 2 * 3));
-  const D = depth(ink, W, H), blob = new Uint8Array(W * H); let count = 0, blobs = 0;
-  for (let i = 0; i < ink.length; i++) if (ink[i] && !seen[i]) {
-    const q = [i]; seen[i] = 1; for (let k = 0; k < q.length; k++) for (const d of N8) { const j = q[k] + d; if (ink[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
-    if (q.length < speck) for (const j of q) { ink[j] = 0; v[j] = 255; } else {
-      // A filled spot (an eye, a dot) has no middle line to follow, so it gets its outline instead.
-      count += q.length; let r = 0; for (const j of q) r = Math.max(r, D[j]);
-      if (mode !== 'edge' && r >= 4 && q.length < 6 * r * r) { blobs++; for (const j of q) { blob[j] = 1; ink[j] = 0; } }
+// Black-and-white picture to pen lines. g = brightness 0-255 per pixel, row by row from the top.
+// pen = width of the pen line in picture pixels; what counts as a line, a speck or a black area is measured in pen widths, not in pixels.
+// 'center' runs the pen once along each line and fills areas wider than the pen; 'edge' goes around each black area.
+// `limit` (20-235): higher picks up fainter lines.
+function tracePicture(g, w, h, limit, mode, pen = 2) {
+  let lo = 255, hi = 0; for (const v of g) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!(hi - lo > 25)) return { lines: [], ink: 0, thick: 0 };
+  // Work at about 7 pixels per pen width, so small marks such as eyes keep their shape.
+  const k = Math.max(1, Math.min(6, 7 / pen, Math.sqrt(16e6 / (w * h)))), p = pen * k, W = Math.round(w * k) + 4, H = Math.round(h * k) + 4, N = W * H;
+  const T = enlarge(g, w, h, k, W, H, v => 1 - v / 255), out = [];
+  const back = l => l.map(([x, y]) => [Math.min(w, Math.max(0, (x - 1.5) / k)), -Math.min(h, Math.max(0, (y - 1.5) / k))]);
+  const fine = blur(T, W, H, Math.max(0.6, 0.2 * p)), cut = 1 - limit / 255;
+  const dark = new Uint8Array(N); let area = 0; for (let i = 0; i < N; i++) if (fine[i] > cut) { dark[i] = 1; area++; }
+  dropSmall(dark, W, H, 1, 0.5 * p * p);
+  if (mode === 'edge') { const v = fine.map(x => -x), r = edges(v, dark, W, H, -cut); return { lines: r.lines.filter(l => span(l) > 3 * p).map(back), ink: area / N, thick: 0 }; }
+  // 1. Areas clearly wider than the pen: rings from the edge inwards. Tiny white gaps in them (the light in an eye) are closed first.
+  dropSmall(dark, W, H, 0, 0.8 * p * p);
+  const D = depth(dark, W, H), wide = new Uint8Array(N), R = 0.95 * p, drawn = new Uint8Array(N); let deep = 0;
+  { const far = new Uint8Array(N); for (let i = 0; i < N; i++) { far[i] = D[i] > R ? 0 : 1; if (D[i] > deep) deep = D[i]; } const E = depth(far, W, H); for (let i = 0; i < N; i++) if (dark[i] && (!far[i] || (E[i] && E[i] < R + 1.5))) wide[i] = 1; dropSmall(wide, W, H, 1, 4 * p * p); }
+  if (deep > R) {
+    const V = depth(wide, W, H).map(v => -v), S = blur(V, W, H, 0.12 * p);
+    for (let at = 0.57 * p; at < deep + 1; at += 0.82 * p) {
+      const m = new Uint8Array(N); let any = 0; for (let i = 0; i < N; i++) if (S[i] < -at) { m[i] = 1; any = 1; } if (!any) break;
+      for (const l of edges(S, m, W, H, -at).lines) if (span(l) > 1.2 * p) { out.push(l); stamp(drawn, W, H, l, 0.5 * p); }
     }
   }
-  if (!count) return { lines: [], ink: 0, thick: 0 };
-  const res = mode === 'edge' ? edges(v, ink, W, H, limit) : centers(ink, D, W, H, N8);
-  if (blobs) res.lines.push(...edges(v, blob, W, H, limit).lines);
-  return { lines: res.lines.map(l => l.map(([x, y]) => [Math.min(w, Math.max(0, x - 0.5)), -Math.min(h, Math.max(0, y - 0.5))])), ink: count / (w * h), thick: res.thick };
+  // 2. Lines: ridges of darkness, so a faint line on white and a line between two others both count.
+  const s = Math.max(0.33 * p, 0.45 * k), B = blur(T, W, H, s), r = new Float32Array(N), gain = Math.pow(2, (128 - limit) / 40), weak = 0.022 * gain, ink = new Uint8Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, a = B[i - 1] + B[i + 1] - 2 * B[i], b = B[i - W] + B[i + W] - 2 * B[i], c = (B[i + W + 1] + B[i - W - 1] - B[i + W - 1] - B[i - W + 1]) / 4;
+    const v = -((a + b) / 2 - Math.sqrt((a - b) * (a - b) / 4 + c * c)) * s * s; if (v > weak) { r[i] = v; ink[i] = 1; }
+  }
+  // The flat middle of a solid black line is not a ridge by itself; without it such a line would turn into a chain of loops.
+  for (let i = 0; i < N; i++) if (fine[i] > Math.min(0.9, cut + 0.15)) ink[i] = 1;
+  dropSmall(ink, W, H, 1, 0.25 * p * p); dropSmall(ink, W, H, 0, 0.12 * p * p);
+  // A short mark has to be strong; a long line may be faint.
+  const cand = [];
+  for (const l of centers(ink, depth(ink, W, H), W, H, [1, W + 1, W, W - 1, -1, -W - 1, -W, -W + 1], 0.5).lines) {
+    const q = dense(l, 1); let e = 0; for (const [x, y] of q) e += r[(y + 0.5 | 0) * W + (x + 0.5 | 0)] || 0;
+    cand.push([e / q.length * Math.max(span(l), 0.8 * p) / p, q]);
+  }
+  cand.sort((a, b) => b[0] - a[0]);
+  // How dark each small square of the picture is, and how dark the drawing has become there.
+  const C = Math.max(2, Math.round(2 * p)), GW = Math.ceil(W / C) + 2, GH = Math.ceil(H / C) + 2, want = new Float32Array(GW * GH), have = new Float32Array(GW * GH);
+  for (let i = 0; i < N; i++) { const c = (((i / W | 0) / C | 0) + 1) * GW + ((i % W) / C | 0) + 1; want[c] += T[i]; have[c] += drawn[i]; }
+  const full = ([x, y]) => { const c = ((y / C | 0) + 1) * GW + (x / C | 0) + 1; let a = 0, b = 0; for (const d of [-GW, 0, GW]) for (const e of [-1, 0, 1]) { a += want[c + d + e]; b += have[c + d + e]; } return b > 1.3 * a + 0.1 * 9 * C * C; };
+  // Strongest first; the parts another line already covers are left out, and so are lines where
+  // the drawing is already darker than the picture. That keeps dense hair from turning into a blot.
+  for (const [e, q] of cand) {
+    if (e < 0.14 * gain) break;
+    const free = q.map(([x, y]) => !drawn[(y + 0.5 | 0) * W + (x + 0.5 | 0)] && !full([x, y])), gap = Math.round(1.2 * p), ext = Math.round(0.35 * p);
+    for (let i = 0; i < q.length;) {
+      if (!free[i]) { i++; continue; }
+      let j = i, last = i; while (j < q.length && j - last <= gap) { if (free[j]) last = j; j++; }
+      const n = last - i + 1; if (n >= Math.min(0.9 * p, 0.7 * q.length)) { const c = q.slice(Math.max(0, i - ext), Math.min(q.length, last + 1 + ext)); out.push(c); stamp(drawn, W, H, c, 0.5 * p, i => have[(((i / W | 0) / C | 0) + 1) * GW + ((i % W) / C | 0) + 1]++); }
+      i = last + 1;
+    }
+  }
+  return { lines: join(out, 0.9 * p, 6 * p, (a, b) => dense([a, b], 1).every(([x, y]) => drawn[(y + 0.5 | 0) * W + (x + 0.5 | 0)])).map(l => thin(l, 0.06 * p)).map(back).filter(l => l.length > 1), ink: area / N, thick: deep / k };
+}
+const span = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+const thin = (l, tol) => { const c = l.length > 3 && Math.hypot(l[0][0] - l[l.length - 1][0], l[0][1] - l[l.length - 1][1]) < 1e-6; if (!c) return simplify(l, tol); const m = l.length >> 1; return [...simplify(l.slice(0, m + 1), tol), ...simplify(l.slice(m), tol).slice(1)]; };
+// Strokes whose ends nearly touch become one, so the pen lifts less. Ends up to `gap` apart are joined too when
+// everything between them is inked anyway, so the step never shows.
+function join(L, near, gap, inked) {
+  const cell = new Map(), end = (i, e) => e ? L[i][L[i].length - 1] : L[i][0], key = (x, y) => Math.floor(x / gap) * 1e5 + Math.floor(y / gap), pairs = [];
+  const open = L.map(l => span([l[0], l[l.length - 1]]) > 1e-6);
+  L.forEach((l, i) => { if (open[i]) for (const e of [0, 1]) {
+    const [x, y] = end(i, e);
+    for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) for (const [j, f] of cell.get(key(x + u * gap, y + v * gap)) || []) { const q = end(j, f), d = Math.hypot(q[0] - x, q[1] - y); if (j !== i && (d <= near || (d <= gap && inked(q, [x, y])))) pairs.push([d, i, e, j, f]); }
+    const k = key(x, y); if (!cell.has(k)) cell.set(k, []); cell.get(k).push([i, e]);
+  } });
+  pairs.sort((a, b) => a[0] - b[0]);
+  const top = L.map((_, i) => i), root = i => { while (top[i] !== i) i = top[i] = top[top[i]]; return i; }, link = L.map(() => [null, null]);
+  for (const [, i, e, j, f] of pairs) if (!link[i][e] && !link[j][f] && root(i) !== root(j)) { link[i][e] = [j, f]; link[j][f] = [i, e]; top[root(i)] = root(j); }
+  const done = L.map(() => false), out = [];
+  L.forEach((l, i) => {
+    if (done[i] || (link[i][0] && link[i][1])) return;
+    const p = []; for (let c = [i, link[i][0] ? 1 : 0]; c;) { const [j, e] = c; done[j] = true; for (const q of e ? L[j].slice().reverse() : L[j]) p.push(q); c = link[j][1 - e]; }
+    out.push(p);
+  });
+  return out;
+}
+function dense(l, step) {
+  const o = [l[0]];
+  for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / step)); for (let j = 1; j <= n; j++) o.push([a + (c - a) * j / n, b + (d - b) * j / n]); }
+  return o;
+}
+function stamp(m, W, H, l, r, add) {
+  const o = [], R = Math.ceil(r); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= r * r) o.push([x, y]);
+  for (const [x, y] of dense(l, 1.5)) { const a = x + 0.5 | 0, b = y + 0.5 | 0; for (const [u, v] of o) { const X = a + u, Y = b + v; if (X >= 0 && Y >= 0 && X < W && Y < H && !m[Y * W + X]) { m[Y * W + X] = 1; if (add) add(Y * W + X); } } }
+}
+// Smooth enlargement (Catmull-Rom), with a white border of 2 pixels.
+function enlarge(g, w, h, k, W, H, f) {
+  const tab = (n, N) => Array.from({ length: N }, (_, i) => { const p = (i - 1.5) / k - 0.5, b = Math.floor(p), t = p - b, c = j => Math.min(n - 1, Math.max(0, b + j)); return [c(-1), c(0), c(1), c(2), ((-t + 2) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((-3 * t + 4) * t + 1) * t / 2, (t - 1) * t * t / 2]; });
+  const X = tab(w, W), Y = tab(h, H), a = new Float32Array(W * h), o = new Float32Array(W * H);
+  for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const q = X[x], b = y * w; a[y * W + x] = g[b + q[0]] * q[4] + g[b + q[1]] * q[5] + g[b + q[2]] * q[6] + g[b + q[3]] * q[7]; }
+  for (let y = 2; y < H - 2; y++) { const q = Y[y]; for (let x = 2; x < W - 2; x++) o[y * W + x] = Math.min(1, Math.max(0, f(a[q[0] * W + x] * q[4] + a[q[1] * W + x] * q[5] + a[q[2] * W + x] * q[6] + a[q[3] * W + x] * q[7]))); }
+  return o;
+}
+function blur(a, W, H, s) {
+  const R = Math.ceil(3 * s), K = []; let t = 0; for (let i = -R; i <= R; i++) { const v = Math.exp(-i * i / (2 * s * s)); K.push(v); t += v; } for (let i = 0; i < K.length; i++) K[i] /= t;
+  const b = new Float32Array(W * H), o = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; const e = y * W; if (x >= R && x < W - R) for (let i = 0; i <= 2 * R; i++) v += a[e + x + i - R] * K[i]; else for (let i = 0; i <= 2 * R; i++) v += a[e + Math.min(W - 1, Math.max(0, x + i - R))] * K[i]; b[e + x] = v; }
+  for (let y = 0; y < H; y++) for (let i = 0; i <= 2 * R; i++) { const e = Math.min(H - 1, Math.max(0, y + i - R)) * W, c = K[i], q = y * W; for (let x = 0; x < W; x++) o[q + x] += b[e + x] * c; }
+  return o;
+}
+// Turn every connected patch of `val` smaller than `min` pixels into its opposite.
+function dropSmall(m, W, H, val, min) {
+  const seen = new Uint8Array(W * H), N = val ? [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1] : [1, -1, W, -W], q = new Int32Array(W * H);
+  for (let i = 0; i < m.length; i++) if (m[i] === val && !seen[i]) {
+    let n = 1; q[0] = i; seen[i] = 1; for (let a = 0; a < n; a++) for (const d of N) { const j = q[a] + d; if (j >= 0 && j < m.length && m[j] === val && !seen[j]) { seen[j] = 1; q[n++] = j; } }
+    if (n < min) for (let a = 0; a < n; a++) m[q[a]] = 1 - val;
+  }
 }
 function soften(p, closed, times) {
   for (let t = 0; t < times; t++) {
@@ -313,7 +424,7 @@ function depth(ink, W, H) {
   for (let i = D.length - W - 2; i >= 0; i--) if (ink[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + W] + 1, D[i + W + 1] + 1.4, D[i + W - 1] + 1.4);
   return D;
 }
-function centers(ink, D, W, H, N8) {
+function centers(ink, D, W, H, N8, whisker = 1) {
   const sk = ink.slice(); let area = 0; for (const p of ink) area += p;
   // Zhang-Suen thinning down to one-pixel lines.
   // A pixel is looked at again only when something next to it changed, which keeps large black areas quick.
@@ -346,7 +457,7 @@ function centers(ink, D, W, H, N8) {
   for (const i of list) if (!used.has(i) && !group.has(i)) { const px = [i]; used.add(i); for (let j; (j = nb.get(px[px.length - 1]).find(k => !used.has(k))) !== undefined;) { used.add(j); px.push(j); } const p = soften(px.map(xy), true, 3); p.push(p[0].slice()); lines.push(p); }
   // Thinning leaves short whiskers on thick lines: drop loose ends no longer than the line is thick.
   const len = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
-  const kept = segs.filter(s => !((s.a < 0) !== (s.b < 0) && len(s.p) < 1.6 * nodes[Math.max(s.a, s.b)].r + 1));
+  const kept = segs.filter(s => !((s.a < 0) !== (s.b < 0) && len(s.p) < whisker * 1.6 * nodes[Math.max(s.a, s.b)].r + 1));
   // At each crossing go straight on where possible, so the pen lifts less.
   const ends = nodes.map(() => []); kept.forEach((s, i) => { if (s.a >= 0) ends[s.a].push([i, 0]); if (s.b >= 0) ends[s.b].push([i, 1]); });
   const link = new Map(), dir = ([i, e]) => { const p = kept[i].p, n = p.length, m = Math.min(n - 1, 8), a = e ? p[n - 1] : p[0], b = e ? p[n - 1 - m] : p[m], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
@@ -429,22 +540,32 @@ function readSvg(text) {
   if (!lines.length) throw new Error('ما لقيت خطوط بالملف. إذا فيه نص أو صورة، حوّلهم لـ path قبل.');
   return { lines, skipped };
 }
-// Brightness of each pixel on white paper, at most 1600 pixels on the long side.
+// Brightness of each pixel on white paper, at most 2600 pixels on the long side.
 async function readPicture(file) {
   let b; try { b = await createImageBitmap(file); } catch { throw new Error('ما قدرت إفتح الصورة. جرّب PNG أو JPG.'); }
-  const k = Math.min(1, 1600 / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), h = Math.max(1, Math.round(b.height * k));
+  const k = Math.min(1, 2600 / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), h = Math.max(1, Math.round(b.height * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); let mid = 0;
   for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]; if (g[i] > 60 && g[i] < 195) mid++; }
   return { g, w, h, grey: mid / g.length };
 }
+let turnNo = 0;
+const penWidth = () => Math.min(2, Math.max(0.1, +$('pen').value || 0.2));
+// Millimetres on paper per picture pixel.
+const picScale = () => { const o = opts(), s = Math.min((o.pw - 2 * o.margin) / pic.w, (o.ph - 2 * o.margin) / pic.h); return s > 0 ? s : 0.1; };
+// Takes a few seconds for a big picture, so say so first and let the page show it.
 function tracePic() {
-  const mode = $('mode').value, g = $('invert').checked ? pic.g.map(v => 255 - v) : pic.g, r = tracePicture(g, pic.w, pic.h, +$('limit').value, mode);
+  const no = ++turnNo; $('msg').className = ''; $('msg').textContent = 'عم حوّل الصورة لخطوط…'; $('save').disabled = true;
+  setTimeout(() => { if (no === turnNo && pic) traceNow(); }, 60);
+}
+function traceNow() {
+  pic.used = picScale();
+  const mode = $('mode').value, g = $('invert').checked ? pic.g.map(v => 255 - v) : pic.g, r = tracePicture(g, pic.w, pic.h, +$('limit').value, mode, penWidth() / pic.used);
   raw = r.lines;
   note = !raw.length ? '' : r.ink > 0.5 ? ' انتبه: أكتر الصورة أسود. إذا الخلفية هي السودا، علّم "اعكس الألوان".'
     : pic.grey > 0.2 ? ' انتبه: الصورة فيها رمادي كتير، يعني مش أبيض وأسود صافي. النتيجة ممكن ما تكون منيحة.'
-    : mode === 'center' && r.thick > 0.05 * Math.max(pic.w, pic.h) ? ' انتبه: في مساحات سودا كبيرة. جرّب "حدود الأسود".' : '';
+    : mode === 'center' && r.thick > 0.05 * Math.max(pic.w, pic.h) ? ' انتبه: في مساحات سودا كبيرة، وتعبايتها بتاخد وقت وحبر. جرّب "حدود الأسود".' : '';
   draw();
 }
 const opts = () => ({ ...Object.fromEntries(IDS.map(k => [k, $(k).value === '' ? NaN : +$(k).value])), mesh: $('mesh').value });
@@ -469,14 +590,22 @@ function draw() {
   $('save').disabled = !!err;
 }
 // Set the paper size and put its middle on the middle of the bed.
-function paper(w, h) { const o = { ...opts(), pw: w, ph: h }, [x, y] = centre(o); $('pw').value = w; $('ph').value = h; $('bx').value = x; $('by').value = y; draw(); }
+function paper(w, h) { const o = { ...opts(), pw: w, ph: h }, [x, y] = centre(o); $('pw').value = w; $('ph').value = h; $('bx').value = x; $('by').value = y; draw(); rescale(); }
+// The lines depend on how big the picture is on paper, so trace again when that changes.
+function rescale() { if (pic && Math.abs(picScale() / pic.used - 1) > 0.02) tracePic(); }
 IDS.forEach(k => $(k).addEventListener('input', draw));
 document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => paper(+b.dataset.w, +b.dataset.h));
 $('turn').onclick = () => paper(+$('ph').value, +$('pw').value);
 $('mid').onclick = () => paper(+$('pw').value, +$('ph').value);
 $('frame').onchange = draw;
 $('test').onclick = () => { raw = testPattern(); name = 'pen-test'; note = ''; pic = null; $('pic').hidden = true; $('file').value = ''; draw(); };
-['mode','limit','invert'].forEach(k => $(k).addEventListener('change', () => pic && tracePic()));
+['pw','ph','margin'].forEach(k => $(k).addEventListener('change', rescale));
+$('spin').onclick = () => {
+  if (!pic) return; const { g, w, h } = pic, t = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t[(w - 1 - x) * h + y] = g[y * w + x];
+  pic = { ...pic, g: t, w: h, h: w }; tracePic();
+};
+['mode','limit','invert','pen'].forEach(k => $(k).addEventListener('change', () => pic && tracePic()));
 $('file').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   try {

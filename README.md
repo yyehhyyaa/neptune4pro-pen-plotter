@@ -14,7 +14,7 @@ The holder is also [on Printables](https://www.printables.com/model/1977063-nept
 
 - The holder uses the **two screws that already hold the front cover** of the head.
 - The pen drops onto the paper **by its own weight**, so any pen sets its own height.
-- The file homes the printer, waits while you fit the pen, and continues when you set the print speed to 100% on the printer's screen.
+- The file homes the printer and waits twice: once while you fit the pen, once while you tape the paper. It continues when you set the print speed to 100% on the printer's screen.
 - [`pen-plotter.html`](pen-plotter.html) turns a black and white picture or an SVG into G-code. It runs in your browser, offline.
 
 Tested on one Neptune 4 Pro with the stock Elegoo configuration V1.6. Other Neptune 4 models are untested.
@@ -65,13 +65,14 @@ For the very first run, do everything without a pen, to see how the printer move
 2. The printer homes, rises 10 mm, moves above the front left corner of the paper area, lowers the nozzle to 5 mm, beeps and waits there.
 3. Put a **scrap of paper** under the holder. Put the pen in, let it drop onto the scrap **by its own weight**, and tighten the clamp screw. Don't push the pen down.
 4. **Check the height:** pull the scrap out slowly. If the pen leaves a line on it, the height is right. If not, loosen the screw, let the pen drop again and repeat.
-5. Slide in the **real paper**, of the same thickness as the scrap. Put its front left corner under the pen tip, keep it straight, and fix all four corners with clear tape. The test needs at least 10 × 10 cm.
-6. Take your hands away. On the printer's screen, set the **print speed to 100%**. If it already shows 100%, set it to 50% and then back to 100%. After a few seconds the pen lifts and the drawing starts.
-7. When it finishes, **take the pen out**.
+5. Take the scrap away. On the printer's screen, set the **print speed to 100%**. If it already shows 100%, set it to 50% and then back to 100%. The pen lifts. Wait for **two beeps**.
+6. Now put the **real paper** in, of the same thickness as the scrap. Put its front left corner under the pen tip, keep it straight, and fix all four corners with clear tape. The pen is in the air, so it leaves no blot. The test needs at least 10 × 10 cm.
+7. Take your hands away and set the **print speed to 100%** again, the same way. After a few seconds the drawing starts.
+8. When it finishes, **take the pen out**.
 
 **Don't use Pause or Resume** on the screen. The stock Pause moves the head away from the paper. To stop, cancel the file and take the pen out before doing anything else.
 
-The printer waits for about an hour. After that **it starts drawing by itself**, so don't leave it waiting with a pen fitted.
+Each wait lasts about an hour. After that **the printer carries on by itself**, so don't leave it waiting with a pen fitted.
 
 ![The test drawing](images/test-drawing.png)
 
@@ -90,13 +91,15 @@ Download `pen-plotter.html` and open it in a browser. Its text is in Arabic, so 
 | On the page | Meaning |
 |---|---|
 | 1. الرسمة | Choose a picture (PNG, JPG, WebP, BMP) or an SVG |
-| طريقة الرسم | One line through the middle of the black, or the outline of the black |
-| حدّ الأسود | How dark counts as black. Raise it if lines are missing, lower it if lines merge |
+| طريقة الرسم | Lines, with black areas filled in, or only the outline of the black |
+| حدّ الأسود | How faint a line may be. Raise it if faint lines are missing, lower it if there are too many lines |
+| دوّر الصورة | Turn the picture by 90 degrees. Useful for tall pictures on paper turned sideways |
 | اعكس الألوان | Invert, for white lines on black |
 | ارسم كادر أول شي | Draw a frame first, the size of the picture, to cut the paper along |
 | 2. الورقة | Paper width, height, distance from the left and front of the bed, empty margin |
 | اقلب الورقة بالعرض | Turn the paper sideways |
 | بنص الصينية | Put the paper in the middle of the bed. This is also the default |
+| سماكة خط القلم | Width of the line your pen draws, in mm. It decides how much fine detail is kept and how black areas are filled |
 | 3. القلم | Pen position to the right and in front of the nozzle, pen pressure, bed map (خريطة الصينية), lift height, tick correction at line end and line start, speed |
 | نزّل ملف G-code | Save the G-code |
 
@@ -115,12 +118,14 @@ This way the paper can be bigger than the picture and doesn't need to be cut fir
 |---|---|---|
 | ![The original picture](examples/eye-original.jpg) | ![Lines in the G-code](examples/eye-plan.png) | ![The drawing on paper](examples/eye-drawn.jpg) |
 
-The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first, 19 × 12.7 cm, and takes an estimated 25 minutes. Use A5 paper turned sideways, with its front left corner 12.5 mm from the left and 42 mm from the front of the bed (the middle of the drawing is then in the middle of the bed), and a thin pen (about 0.3 mm). The black pupil was filled with close lines that were added separately, because the tool doesn't fill black areas.
+The file is [`examples/eye.gcode`](examples/eye.gcode). It draws the frame first, 19 × 12.7 cm, and takes an estimated 25 minutes. Use A5 paper turned sideways, with its front left corner 12.5 mm from the left and 42 mm from the front of the bed (the middle of the drawing is then in the middle of the bed), and a thin pen (about 0.3 mm). The lines in this file were made with an earlier version of the tool.
 
 ### Tips
 
 - Black becomes lines and white stays empty. Line drawings and colouring pages work best. Photos don't work directly.
-- Solid black areas are not filled in.
+- Areas wider than the pen line are filled with rings. Large black areas take a lot of time and ink, so choose the outline for those.
+- Small details, such as faces in a group picture, need size. If they look unclear in the preview, use a larger sheet, a smaller margin or a thinner pen, and enter the pen's line width.
+- A detailed picture takes a few seconds to convert and can take an hour or more to draw.
 - The largest standard paper is A5. A4 doesn't fit, because the pen is about 50 mm in front of the nozzle.
 - With the holder fitted, measure how far the pen tip is in front of the nozzle, and enter it in the second box under "3. القلم" (50 by default).
 
